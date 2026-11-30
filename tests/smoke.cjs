@@ -4,9 +4,9 @@ const context={document:{getElementById(){return{addEventListener(){}}},addEvent
 const settings={device:'amazfit',runName:'Uji & Lari',runDesc:'Simulasi <PNS>',startUtcMs:Date.UTC(2026,10,25,0,30),avgPaceSecPerKm:420,variancePct:8,splitPct:-10,hrMin:142,hrAvg:158,hrMax:175,cadAvg:165,seed:.5};
 const gpx={totalDist:1000,allPts:[{lat:-6.2,lon:106.8,cumDist:0},{lat:-6.19,lon:106.8,cumDist:1000}]};
 const sim=context.runSimulation(gpx,settings);assert.equal(sim.stats.totalDurSec,420);assert.equal(sim.trackpoints[0].utcMs,settings.startUtcMs);
-for(const device of ['amazfit','garmin',undefined]){const tcx=context.generateTCX(sim,{...settings,device},'route.gpx');assert(tcx.includes('<Name>Amazfit Active Edge</Name>'));assert(!tcx.includes('Forerunner'));assert(tcx.includes('<ProductID>0</ProductID>'));assert(tcx.includes('Uji &amp; Lari'));assert(tcx.includes('Simulasi &lt;PNS&gt;'));assert(tcx.includes('PNS — Pegawai Negeri Strava'));assert(tcx.includes('2026-11-25T00:30:00.000Z'));assert(tcx.includes('garmin.com/xmlschemas'));}
-const html=fs.readFileSync('dist/pelayanan.html','utf8');assert(!html.includes('devGarmin'));assert(!html.includes('Forerunner'));assert.equal((html.match(/name="device"/g)||[]).length,1);
-console.log('PASS: actual simulation, duration, UTC timestamp, Amazfit-only TCX creator, escaped XML, PNS author, TCX namespaces and single device UI.');
+for(const device of ['amazfit','amazfit-active-edge',undefined]){const tcx=context.generateTCX(sim,{...settings,device},'route.gpx');assert(tcx.includes('<Name>Amazfit Active Edge</Name>'));assert(!tcx.includes('Forerunner'));assert(tcx.includes('<ProductID>0</ProductID>'));assert(tcx.includes('Uji &amp; Lari'));assert(tcx.includes('Simulasi &lt;PNS&gt;'));assert(tcx.includes('PNS — Pegawai Negeri Strava'));assert(tcx.includes('2026-11-25T00:30:00.000Z'));assert(tcx.includes('garmin.com/xmlschemas'));}
+const html=fs.readFileSync('dist/pelayanan.html','utf8');assert(html.includes('id="deviceBrand"'));assert(html.includes('id="deviceModel"'));assert.equal((html.match(/name="device"/g)||[]).length,1);
+console.log('PASS: actual simulation, duration, UTC timestamp, legacy/default Amazfit TCX creator, escaped XML, PNS author, TCX namespaces and device selectors.');
 const path=require('node:path');
 const outputs=process.env.PNS_TEST_OUTPUT;
 if(outputs)fs.mkdirSync(outputs,{recursive:true});

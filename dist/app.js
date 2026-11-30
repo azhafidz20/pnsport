@@ -6,6 +6,41 @@
 
 'use strict';
 
+// Device metadata presets for synthetic TCX files. Never a claim of a real device recording.
+// Garmin product IDs: official FIT SDK Profile 21.222.0, garmin_product enum.
+// https://github.com/garmin/fit-python-sdk/blob/main/garmin_fit_sdk/profile.py
+// Amazfit model names: https://docs.zepp.com/docs/v2/reference/related-resources/device-list/
+// Zepp deviceSource is NOT a TCX ProductID; unknown Amazfit ProductID stays 0.
+const DEVICE_PROFILES=Object.freeze([
+  {id:'amazfit-active-edge',brand:'amazfit',group:'Active',model:'Active Edge',creatorName:'Amazfit Active Edge',productId:0},
+  {id:'amazfit-active',brand:'amazfit',group:'Active',model:'Active',creatorName:'Amazfit Active',productId:0},
+  {id:'amazfit-active-2',brand:'amazfit',group:'Active',model:'Active 2 (Round)',creatorName:'Amazfit Active 2',productId:0},
+  {id:'amazfit-active-2-square',brand:'amazfit',group:'Active',model:'Active 2 (Square)',creatorName:'Amazfit Active 2 Square',productId:0},
+  {id:'amazfit-active-max',brand:'amazfit',group:'Active',model:'Active Max',creatorName:'Amazfit Active Max',productId:0},
+  {id:'amazfit-bip-max',brand:'amazfit',group:'Bip',model:'Bip Max',creatorName:'Amazfit Bip Max',productId:0},
+  {id:'amazfit-bip-6',brand:'amazfit',group:'Bip',model:'Bip 6',creatorName:'Amazfit Bip 6',productId:0},
+  {id:'amazfit-bip-5',brand:'amazfit',group:'Bip',model:'Bip 5',creatorName:'Amazfit Bip 5',productId:0},
+  {id:'amazfit-balance-2',brand:'amazfit',group:'Performance & outdoor',model:'Balance 2',creatorName:'Amazfit Balance 2',productId:0},
+  {id:'amazfit-t-rex-3',brand:'amazfit',group:'Performance & outdoor',model:'T-Rex 3',creatorName:'Amazfit T-Rex 3',productId:0},
+  {id:'amazfit-cheetah-pro',brand:'amazfit',group:'Performance & outdoor',model:'Cheetah Pro',creatorName:'Amazfit Cheetah Pro',productId:0},
+  {id:'garmin-fr55',brand:'garmin',group:'Forerunner',model:'Forerunner 55',creatorName:'Garmin Forerunner 55',productId:3869},
+  {id:'garmin-fr165',brand:'garmin',group:'Forerunner',model:'Forerunner 165',creatorName:'Garmin Forerunner 165',productId:4432},
+  {id:'garmin-fr255',brand:'garmin',group:'Forerunner',model:'Forerunner 255',creatorName:'Garmin Forerunner 255',productId:3992},
+  {id:'garmin-fr265',brand:'garmin',group:'Forerunner',model:'Forerunner 265',creatorName:'Garmin Forerunner 265',productId:4257},
+  {id:'garmin-fr955',brand:'garmin',group:'Forerunner',model:'Forerunner 955',creatorName:'Garmin Forerunner 955',productId:4024},
+  {id:'garmin-fr965',brand:'garmin',group:'Forerunner',model:'Forerunner 965',creatorName:'Garmin Forerunner 965',productId:4315},
+  {id:'garmin-fenix-7',brand:'garmin',group:'Premium',model:'fēnix 7',creatorName:'Garmin fenix 7',productId:3906},
+  {id:'garmin-fenix-8',brand:'garmin',group:'Premium',model:'fēnix 8 (AMOLED)',creatorName:'Garmin fenix 8',productId:4536},
+  {id:'garmin-enduro-3',brand:'garmin',group:'Premium',model:'Enduro 3',creatorName:'Garmin Enduro 3',productId:4575},
+].map(profile=>Object.freeze(profile)));
+const DEFAULT_DEVICE_ID='amazfit-active-edge';
+function resolveDeviceProfile(id=DEFAULT_DEVICE_ID){
+  const key=id==='amazfit'?DEFAULT_DEVICE_ID:id;
+  const profile=DEVICE_PROFILES.find(p=>p.id===key);
+  if(!profile)throw new Error('Pilih model perangkat yang tersedia.');
+  return profile;
+}
+
 /* ============================================================
    STATE GLOBAL
    ============================================================ */
@@ -657,6 +692,7 @@ function generateTCX(sim, settings) {
   const {trackpoints,stats}=sim;
   const hrEnabled=settings.hrEnabled!==false && stats.hrEnabled!==false;
   const cadEnabled=settings.cadEnabled!==false && stats.cadEnabled!==false;
+  const deviceProfile=settings.includeDevice===false?null:resolveDeviceProfile(settings.device);
   const startIso=new Date(settings.startUtcMs).toISOString();
   const calories=stats.calories || estimateActivityCalories(stats,settings);
   if(calories.kcal>65535)throw new Error('Estimasi kalori melebihi batas format TCX (65.535 kcal). Kurangi jarak atau periksa berat badan.');
@@ -687,7 +723,7 @@ function generateTCX(sim, settings) {
   lines.push('</Track>',`<Extensions><ae:LX><ae:AvgSpeed>${(1000/settings.avgPaceSecPerKm).toFixed(6)}</ae:AvgSpeed>`);
   if(cadEnabled)lines.push(`<ae:AvgRunCadence>${Math.round(stats.avgCad/2)}</ae:AvgRunCadence>`);
   lines.push('</ae:LX></Extensions>','</Lap>',`<Notes>${xmlEsc(settings.runName||'Lari Pagi')}${settings.runDesc?' — '+xmlEsc(settings.runDesc):''} | Data simulasi PNS; bukan rekaman perangkat nyata.</Notes>`,
-    ...(settings.includeDevice===false?[]:[`<Creator xsi:type="Device_t"><Name>Amazfit Active Edge</Name><UnitId>0</UnitId><ProductID>0</ProductID>${version}</Creator>`]),
+    ...(!deviceProfile?[]:[`<Creator xsi:type="Device_t"><Name>${xmlEsc(deviceProfile.creatorName)}</Name><UnitId>0</UnitId><ProductID>${deviceProfile.productId}</ProductID>${version}</Creator>`]),
     '</Activity></Activities>',
     '<Author xsi:type="Application_t"><Name>PNS — Pegawai Negeri Strava – Simulated Activity Generator</Name><Build><Version><VersionMajor>2</VersionMajor><VersionMinor>0</VersionMinor></Version></Build><LangID>ID</LangID><PartNumber>PNS-00000-02</PartNumber></Author>',
     '</TrainingCenterDatabase>');
@@ -768,19 +804,29 @@ function initSliders() {
    UI – DEVICE SELECTOR
    ============================================================ */
 function initDeviceSelector() {
-  const radios = document.querySelectorAll('input[name="device"]');
+  const brand=document.getElementById('deviceBrand'),model=document.getElementById('deviceModel');
+  const remembered={amazfit:DEFAULT_DEVICE_ID,garmin:'garmin-fr165'};
   const syncDevice=()=>{
     const enabled=document.getElementById('deviceEnabled').checked;
-    radios.forEach(r=>r.disabled=!enabled);
-    document.getElementById('devAmazfit').classList.toggle('active',enabled);
-    const label=enabled?'Amazfit Active Edge':'Tanpa perangkat';
+    brand.disabled=!enabled;model.disabled=!enabled;
+    const profile=resolveDeviceProfile(model.value);
+    remembered[brand.value]=profile.id;
+    const label=enabled?profile.creatorName:'Tanpa perangkat';
     document.getElementById('deviceChip').textContent=label;
     document.getElementById('previewDeviceName').textContent=label;
     document.getElementById('previewDeviceIcon').hidden=!enabled;
     scheduleUpdate();
   };
-  radios.forEach(r=>r.addEventListener('change',syncDevice));
-  document.getElementById('deviceEnabled').addEventListener('change',syncDevice);syncDevice();
+  const renderModels=()=>{
+    model.replaceChildren();const groups=new Map();
+    DEVICE_PROFILES.filter(profile=>profile.brand===brand.value).forEach(profile=>{
+      if(!groups.has(profile.group)){const group=document.createElement('optgroup');group.label=profile.group;groups.set(profile.group,group);model.appendChild(group);}
+      const option=document.createElement('option');option.value=profile.id;option.textContent=profile.model;groups.get(profile.group).appendChild(option);
+    });
+    model.value=remembered[brand.value];syncDevice();
+  };
+  brand.addEventListener('change',renderModels);model.addEventListener('change',syncDevice);
+  document.getElementById('deviceEnabled').addEventListener('change',syncDevice);renderModels();
 }
 
 /* ============================================================
@@ -1177,7 +1223,7 @@ function getSettings() {
     hrPlateauEnabled: document.getElementById('hrPlateauEnabled').checked,
     hrPlateauKm: Number(document.getElementById('hrPlateauKm').value),
     cadAvg: Number(document.getElementById('cadAvg').value),
-    device: document.querySelector('input[name="device"]:checked').value,
+    device: document.getElementById('deviceModel').value,
     includeDevice: document.getElementById('deviceEnabled').checked,
     runName: document.getElementById('runName').value.trim() || 'Lari Pagi',
     runDesc: document.getElementById('runDesc').value.trim(),
@@ -1193,6 +1239,7 @@ function validateSettings(settings,gpx=state.gpx) {
   if(!finite(settings.age)||settings.age<18||settings.age>100||!Number.isInteger(settings.age))e.push('Usia harus 18–100 tahun.');
   if(!finite(settings.avgPaceSecPerKm)||settings.avgPaceSecPerKm<180||settings.avgPaceSecPerKm>1259)e.push('Pace harus antara 3:00 dan 20:59 /km.');
   if(!finite(settings.startUtcMs))e.push('Tanggal dan waktu mulai harus valid.');
+  if(settings.includeDevice!==false){try{resolveDeviceProfile(settings.device);}catch(error){e.push(error.message);}}
   if(settings.hrEnabled!==false){
     if(![settings.hrMin,settings.hrAvg,settings.hrMax].every(n=>finite(n)&&n>=40&&n<=220))e.push('HR harus 40–220 bpm.');
     if(settings.hrMin>settings.hrAvg||settings.hrAvg>settings.hrMax)e.push('HR minimum ≤ rata-rata ≤ maksimum.');
@@ -1320,9 +1367,6 @@ function initListeners() {
     });
   });
 
-  document.querySelectorAll('input[name="device"]').forEach(r => {
-    r.addEventListener('change', scheduleUpdate);
-  });
 
   // Pace detik: validasi 0-59
   document.getElementById('paceSec').addEventListener('blur', () => {

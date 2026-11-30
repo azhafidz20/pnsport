@@ -2,7 +2,7 @@
 
 Mengabdi untuk Pace dan Speed.
 
-Website statis dengan halaman beranda dan generator simulasi aktivitas lari berbasis GPX. Profil ekspor Amazfit Active Edge dapat disertakan atau dimatikan.
+Website statis dengan halaman beranda dan generator simulasi aktivitas lari berbasis GPX. Tersedia 20 profil ekspor Garmin/Amazfit, dengan Amazfit Active Edge sebagai pilihan awal dan opsi tanpa perangkat.
 
 ## Jalankan secara lokal
 
@@ -77,7 +77,15 @@ Tombol **Keluar** tersedia di navigasi setiap halaman saat login (di HP, buka me
 
 ## Metadata perangkat dan artikel
 
-Opsi **Cantumkan profil perangkat** aktif secara default dan menyertakan `Creator` Amazfit Active Edge. Jika dimatikan, seluruh elemen `Creator` perangkat dihilangkan dari TCX, sementara `Author` tetap menyebut PNS sebagai pembuat data sintetis. Preview menampilkan **Tanpa perangkat**. Tidak ada penyamaran sebagai rekaman aplikasi Strava; label sumber setelah impor ditentukan Strava dan tidak dijamin menjadi “Strava App”. Namespace Garmin tetap diperlukan oleh standar TCX.
+Opsi **Cantumkan profil perangkat** aktif secara default. Dropdown **Merek** dan **Model perangkat** memilih salah satu dari 20 profil. Model pilihan mengisi `Creator` di TCX, chip perangkat, dan preview; berpindah merek mengingat pilihan terakhir masing-masing selama halaman terbuka. Pilihan awal tetap Amazfit Active Edge. Jika dimatikan, seluruh elemen `Creator` perangkat dihilangkan dari TCX, sementara `Author` tetap menyebut PNS sebagai pembuat data sintetis. Preview menampilkan **Tanpa perangkat**. Tidak ada penyamaran sebagai rekaman aplikasi Strava; label sumber setelah impor ditentukan Strava dan tidak dijamin menjadi “Strava App”. Namespace Garmin tetap diperlukan oleh standar TCX.
+
+Model Garmin: Forerunner 55, 165, 255, 265, 955, 965; fēnix 7, fēnix 8 AMOLED, dan Enduro 3. Profil non-Music/ukuran standar digunakan; ini bukan katalog seluruh varian perangkat.
+
+Model Amazfit: Active Edge, Active, Active 2 (Round), Active 2 (Square), Active Max, Bip Max, Bip 6, Bip 5, Balance 2, T-Rex 3, dan Cheetah Pro.
+
+Garmin `ProductID` memakai enum `garmin_product` dari [Garmin FIT Python SDK, Profile 21.222.0](https://github.com/garmin/fit-python-sdk/blob/main/garmin_fit_sdk/profile.py), diperiksa 30 November 2026. Nama Amazfit mengikuti [daftar perangkat Zepp OS](https://docs.zepp.com/docs/v2/reference/related-resources/device-list/). Angka Zepp `deviceSource` bukan TCX ProductID, sehingga nilai Amazfit tetap 0 (tidak diketahui), sama seperti profil Active Edge sebelumnya. `UnitId` tetap 0, dan `Author`/catatan sintetis PNS dipertahankan.
+
+Pilihan model memengaruhi metadata saja, bukan HR, cadence, kalori, rute, jarak, atau durasi. Model tidak dikenal ditolak, bukan diam-diam diganti menjadi perangkat lain. Alias lama `amazfit` tetap menunjuk Active Edge. Belum ada pengujian impor langsung ke Strava untuk semua model; label hasil impor mengikuti database pemetaan Strava, sesuai [dokumentasi resminya](https://developers.strava.com/docs/uploads/#device-mapping).
 
 Pusat Informasi memuat tiga artikel publik bertanggal 30 November 2026: Fake GPS Strava, panduan unggah TCX, dan Joki Strava. Artikel disertai daftar isi, tautan terkait, canonical/metadata Article, CTA generator publik, dan rujukan. Contoh harga joki Rp2.000/km diberi konteks laporan historis 4 Juli 2024, bukan harga saat ini. Panduan impor ditujukan untuk rekaman olahraga asli; data sintetis PNS untuk pengujian/simulasi sesuai ketentuan platform tujuan.
 
@@ -111,6 +119,7 @@ node --check dist/site.js
 node tests/smoke.cjs
 node tests/portal.cjs
 node tests/hr-pattern.cjs
+node tests/device-profiles.cjs
 ```
 
 Pengujian mencakup semua kombinasi sensor, delapan kombinasi opsi hubungan pace/HR/elevasi, durasi dan jarak yang tetap, estimasi kalori, elevasi lengkap/hilang/sebagian, endpoint dan split parsial, variasi HR/cadence, serta metadata TCX. Fixture GPX bersifat sintetis. Ekspor juga telah diperiksa terhadap skema resmi TrainingCenterDatabase v2 dan ActivityExtension v2.
