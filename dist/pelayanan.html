@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏃</text></svg>"/>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
   <link rel="stylesheet" href="tool.css?v=3"/>
-<link rel="stylesheet" href="site.css?v=5"/><link rel="stylesheet" href="preview.css?v=9"/><meta name="description" content="Ruang Pelayanan PNS: buat simulasi TCX lari dari rute GPX dengan pilihan profil perangkat atau tanpa metadata perangkat."/><link rel="stylesheet" href="portal.css?v=3"><script src="portal.js?v=3"></script></head>
+<link rel="stylesheet" href="site.css?v=5"/><link rel="stylesheet" href="preview.css?v=10"/><meta name="description" content="Ruang Pelayanan PNS: buat simulasi TCX lari dari rute GPX dengan pilihan profil perangkat atau tanpa metadata perangkat."/><link rel="stylesheet" href="portal.css?v=3"><script src="portal.js?v=3"></script></head>
 <body>
 
 <!-- HEADER -->
@@ -17,8 +17,7 @@
   <div class="validation-msg error settings-errors" id="hrError" role="alert" style="display:none"></div>
   <!-- KOLOM KIRI -->
   <div class="col-left"><a class="preview-jump" href="#summaryCard">Lihat pratinjau aktivitas</a>
-
-    <!-- RUTE LARI -->
+    <div class="settings-stack route-stack">
     <section class="card route-card" id="sectionGpx">
       <div class="card-header">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -52,11 +51,33 @@
         </div>
       </div>
 
-      <p class="route-help">Belum punya GPX? <a href="https://onthegomap.com/#/create" target="_blank" rel="noopener noreferrer">Buat rute di On The Go Map</a>, ekspor sebagai GPX, lalu unggah di sini.</p>
+      <details class="feature-help"><summary>Cara menyiapkan rute</summary><div class="help-content"><p class="route-help">Belum punya GPX? <a href="https://onthegomap.com/#/create" target="_blank" rel="noopener noreferrer">Buat rute di On The Go Map</a>, ekspor sebagai GPX, lalu unggah di sini.</p></div></details>
       <div class="validation-msg error" id="gpxError" style="display:none"></div>
     </section>
 
-    <!-- PACE & SPLIT -->
+    <section class="card collapsible-card device-card" id="deviceSettings">
+      <div class="card-header"><h2><button type="button" class="card-toggle" id="deviceToggle" aria-expanded="true" aria-controls="deviceBody"><span>Perangkat</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
+      <div class="card-body" id="deviceBody">
+      <div class="form-group">
+        <label class="follow-option device-toggle"><input type="checkbox" id="deviceEnabled" checked><span><strong>Cantumkan profil perangkat</strong></span></label>
+        <div class="device-selectors"><div class="form-group"><label for="deviceBrand">Merek</label><select id="deviceBrand"><option value="amazfit" selected>Amazfit</option><option value="garmin">Garmin</option><option value="coros">COROS</option></select></div><div class="form-group"><label for="deviceModel">Model perangkat</label><select id="deviceModel" name="device"><option value="amazfit-active-edge" selected>Active Edge</option></select></div></div>
+      </div>
+      <details class="feature-help"><summary>Penjelasan perangkat</summary><div class="help-content"><p><strong>Cantumkan profil perangkat.</strong> Pilih merek dan model untuk metadata file TCX.</p><p>Pilihan ini mengatur metadata simulasi, bukan rekaman jam asli. Nama yang tampil setelah impor mengikuti pemetaan Strava; model baru belum diuji impor satu per satu.</p><p>Matikan profil untuk ekspor tanpa perangkat. Label sumber tidak dijamin menjadi “Strava App”.</p></div></details>
+      </div>
+    </section>
+
+    <section class="card collapsible-card profile-card">
+      <div class="card-header"><h2><button type="button" class="card-toggle" id="profileToggle" aria-expanded="true" aria-controls="profileBody"><span>Profil &amp; estimasi kalori</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
+      <div class="card-body" id="profileBody">
+      <div class="form-row"><div class="form-group"><label for="weightKg">Berat badan acuan</label><div class="input-unit-wrap"><input id="weightKg" type="number" value="70" min="25" max="300" step="0.1"><span class="unit">kg</span></div></div><div class="form-group"><label for="age">Usia</label><div class="input-unit-wrap"><input id="age" type="number" value="30" min="18" max="100" step="1"><span class="unit">tahun</span></div></div></div>
+      <div class="form-group"><label for="sex">Jenis kelamin untuk estimasi</label><select id="sex"><option value="">Tidak ditentukan</option><option value="m">Laki-laki</option><option value="f">Perempuan</option></select></div>
+
+
+      <details class="feature-help"><summary>Penjelasan estimasi kalori</summary><div class="help-content"><p>70 kg dan 30 tahun adalah contoh awal. Ubah sesuai profilmu. Kalori tetap dihitung saat HR dimatikan.</p><p>Tanpa pilihan jenis kelamin atau saat HR dimatikan, estimasi memakai MET berdasarkan pace, berat badan, dan durasi. Jika HR aktif serta jenis kelamin dipilih, usia dan profil digunakan dalam rumus HR Keytel.</p><p>Angka ini estimasi energi total untuk simulasi, bukan pengukuran tubuh atau perhitungan resmi Strava.</p><p><a href="https://pacompendium.com/running/" target="_blank" rel="noopener">Acuan MET</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/15966347/" target="_blank" rel="noopener">Riset estimasi HR</a></p></div></details>
+      </div>
+    </section>
+    </div>
+    <div class="settings-stack tuning-stack">
     <section class="card collapsible-card pace-card">
       <div class="card-header"><h2><button type="button" class="card-toggle" id="paceToggle" aria-expanded="true" aria-controls="paceBody"><span>Pace &amp; split</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
       <div class="card-body" id="paceBody">
@@ -71,7 +92,7 @@
           </div>
           <span class="pace-unit">/km</span>
         </div>
-        <div class="form-hint">Durasi otomatis mengikuti jarak dan pace.</div>
+
       </div>
 
       <div class="form-group">
@@ -80,7 +101,7 @@
           <span class="slider-val" id="varLabel">8%</span>
         </div>
         <input type="range" id="paceVar" min="0" max="30" value="8" class="slider"/>
-        <div class="slider-hint">Semakin besar, semakin bervariasi.</div>
+
       </div>
 
       <div class="form-group">
@@ -97,30 +118,23 @@
           <span>Positif · makin lambat</span>
         </div>
       </div>
-      <div class="follow-options"><label class="follow-option"><input type="checkbox" id="paceFollowElevation" disabled><span><strong>Pace mengikuti elevasi</strong><small>Tanjakan cenderung lebih pelan, turunan lebih cepat. Pace rata-rata tetap sesuai input.</small></span></label><p class="form-hint" id="terrainAvailability" aria-live="polite">Unggah GPX dengan elevasi untuk mengaktifkan opsi elevasi.</p></div>
+      <div class="follow-options"><label class="follow-option"><input type="checkbox" id="paceFollowElevation" disabled><span><strong>Pace mengikuti elevasi</strong></span></label><p class="form-hint" id="terrainAvailability" aria-live="polite">Unggah GPX dengan elevasi untuk mengaktifkan opsi elevasi.</p></div>
+      <details class="feature-help"><summary>Penjelasan pace &amp; split</summary><div class="help-content"><p><strong>Pace mengikuti elevasi.</strong> Tanjakan cenderung lebih pelan, turunan lebih cepat. Pace rata-rata tetap sesuai input.</p><p>Durasi otomatis mengikuti jarak dan pace.</p><p>Semakin besar, semakin bervariasi.</p></div></details>
       </div>
     </section>
 
-    <section class="card collapsible-card profile-card">
-      <div class="card-header"><h2><button type="button" class="card-toggle" id="profileToggle" aria-expanded="true" aria-controls="profileBody"><span>Profil &amp; estimasi kalori</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
-      <div class="card-body" id="profileBody">
-      <div class="form-row"><div class="form-group"><label for="weightKg">Berat badan acuan</label><div class="input-unit-wrap"><input id="weightKg" type="number" value="70" min="25" max="300" step="0.1"><span class="unit">kg</span></div></div><div class="form-group"><label for="age">Usia</label><div class="input-unit-wrap"><input id="age" type="number" value="30" min="18" max="100" step="1"><span class="unit">tahun</span></div></div></div>
-      <div class="form-group"><label for="sex">Jenis kelamin untuk estimasi</label><select id="sex"><option value="">Tidak ditentukan</option><option value="m">Laki-laki</option><option value="f">Perempuan</option></select></div>
-      <p class="form-hint">70 kg dan 30 tahun adalah contoh awal. Ubah sesuai profilmu. Kalori tetap dihitung saat HR dimatikan.</p>
-      <details class="method-help"><summary>Cara estimasi kalori</summary><p>Tanpa pilihan jenis kelamin atau saat HR dimatikan, estimasi memakai MET berdasarkan pace, berat badan, dan durasi. Jika HR aktif serta jenis kelamin dipilih, usia dan profil digunakan dalam rumus HR Keytel.</p><p>Angka ini estimasi energi total untuk simulasi, bukan pengukuran tubuh atau perhitungan resmi Strava.</p><p><a href="https://pacompendium.com/running/" target="_blank" rel="noopener">Acuan MET</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/15966347/" target="_blank" rel="noopener">Riset estimasi HR</a></p></details>
-      </div>
-    </section>
     <section class="card collapsible-card sensor-card">
       <div class="card-header"><h2><button type="button" class="card-toggle" id="sensorToggle" aria-expanded="true" aria-controls="sensorBody"><span>Detak jantung &amp; cadence</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
       <div class="card-body" id="sensorBody">
-      <label class="sensor-toggle" for="hrEnabled"><span><strong>Gunakan detak jantung</strong><small>Sertakan HR di pratinjau dan TCX.</small></span><input type="checkbox" id="hrEnabled" role="switch" checked></label>
-      <fieldset id="hrFields"><legend class="sr-only">Pengaturan detak jantung</legend><div class="form-row three-col"><div class="form-group"><label for="hrMin">HR minimum</label><div class="input-unit-wrap"><input type="number" id="hrMin" value="110" min="40" max="220"><span class="unit">bpm</span></div></div><div class="form-group"><label for="hrAvg">HR rata-rata</label><div class="input-unit-wrap"><input type="number" id="hrAvg" value="158" min="40" max="220"><span class="unit">bpm</span></div></div><div class="form-group"><label for="hrMax">HR maksimum</label><div class="input-unit-wrap"><input type="number" id="hrMax" value="175" min="40" max="220"><span class="unit">bpm</span></div></div></div><div class="hr-pattern-controls"><div class="form-row two-col"><div class="form-group"><label for="hrStart">HR awal</label><div class="input-unit-wrap"><input type="number" id="hrStart" value="120" min="40" max="220"><span class="unit">bpm</span></div></div><div class="form-group"><label for="hrWarmupKm">Pemanasan HR</label><div class="input-unit-wrap"><input type="number" id="hrWarmupKm" value="1" min="0.1" max="5" step="0.1"><span class="unit">km</span></div></div></div><p class="form-hint">HR bertransisi dari angka awal selama pemanasan. Pada rute pendek, pemanasan dibatasi maksimal 30% jarak.</p><div class="form-group hr-split-control"><div class="slider-label-row"><label for="hrSplit">Split HR</label><output for="hrSplit" id="hrSplitLabel" class="slider-val">+10%</output></div><input type="range" id="hrSplit" min="-30" max="30" step="1" value="10" class="slider"><div class="slider-hint-row"><span>Negatif · tren menurun</span><span>0% · stabil</span><span>Positif · tren naik</span></div><p class="form-hint">Mengatur tren setelah transisi awal. Rata-rata seluruh aktivitas tetap ditargetkan sesuai isian, dalam batas HR.</p></div><label class="follow-option"><input type="checkbox" id="hrPlateauEnabled"><span><strong>Stabilkan tren mulai kilometer tertentu</strong><small>Setelah titik ini, tren dasar berhenti naik/turun. Variasi kecil serta pengaruh pace/elevasi yang aktif tetap berjalan.</small></span></label><div class="form-group hr-plateau-field"><label for="hrPlateauKm">Stabil mulai km</label><div class="input-unit-wrap"><input type="number" id="hrPlateauKm" value="3" min="0.1" step="0.1" disabled><span class="unit">km</span></div><p class="form-hint">Pilih titik setelah pemanasan dan sebelum akhir rute.</p></div></div><div class="follow-options"><label class="follow-option"><input type="checkbox" id="hrFollowPace"><span><strong>HR mengikuti pace</strong><small>HR merespons perubahan kecepatan secara bertahap.</small></span></label><label class="follow-option"><input type="checkbox" id="hrFollowElevation" disabled><span><strong>HR mengikuti elevasi</strong><small>Tanjakan dapat menaikkan HR meski pace melambat; turunan dapat menurunkannya meski lebih cepat.</small></span></label><p class="form-hint">Opsional. Matikan keduanya untuk pola HR mandiri. HR tetap mengikuti rentang dan rata-rata yang kamu atur.</p></div></fieldset><p class="form-hint hr-pattern-note" id="hrPatternNote" role="status">Contoh awal 120 bpm; sesuaikan dengan pola simulasi yang kamu inginkan.</p>
-      <label class="sensor-toggle" for="cadEnabled"><span><strong>Gunakan cadence</strong><small>Sertakan langkah per menit di pratinjau dan TCX.</small></span><input type="checkbox" id="cadEnabled" role="switch" checked></label>
-      <fieldset id="cadFields"><legend class="sr-only">Pengaturan cadence</legend><div class="form-group"><label for="cadAvg">Cadence rata-rata</label><div class="input-unit-wrap"><input type="number" id="cadAvg" value="165" min="100" max="250"><span class="unit">langkah/menit</span></div><p class="form-hint">Total langkah kedua kaki.</p></div></fieldset>
+      <label class="sensor-toggle" for="hrEnabled"><span><strong>Gunakan detak jantung</strong></span><input type="checkbox" id="hrEnabled" role="switch" checked></label>
+      <fieldset id="hrFields"><legend class="sr-only">Pengaturan detak jantung</legend><div class="form-row three-col"><div class="form-group"><label for="hrMin">HR minimum</label><div class="input-unit-wrap"><input type="number" id="hrMin" value="110" min="40" max="220"><span class="unit">bpm</span></div></div><div class="form-group"><label for="hrAvg">HR rata-rata</label><div class="input-unit-wrap"><input type="number" id="hrAvg" value="158" min="40" max="220"><span class="unit">bpm</span></div></div><div class="form-group"><label for="hrMax">HR maksimum</label><div class="input-unit-wrap"><input type="number" id="hrMax" value="175" min="40" max="220"><span class="unit">bpm</span></div></div></div><div class="hr-pattern-controls"><div class="form-row two-col"><div class="form-group"><label for="hrStart">HR awal</label><div class="input-unit-wrap"><input type="number" id="hrStart" value="120" min="40" max="220"><span class="unit">bpm</span></div></div><div class="form-group"><label for="hrWarmupKm">Pemanasan HR</label><div class="input-unit-wrap"><input type="number" id="hrWarmupKm" value="1" min="0.1" max="5" step="0.1"><span class="unit">km</span></div></div></div><div class="form-group hr-split-control"><div class="slider-label-row"><label for="hrSplit">Split HR</label><output for="hrSplit" id="hrSplitLabel" class="slider-val">+10%</output></div><input type="range" id="hrSplit" min="-30" max="30" step="1" value="10" class="slider"><div class="slider-hint-row"><span>Negatif · tren menurun</span><span>0% · stabil</span><span>Positif · tren naik</span></div></div><label class="follow-option"><input type="checkbox" id="hrPlateauEnabled"><span><strong>Stabilkan tren mulai kilometer tertentu</strong></span></label><div class="form-group hr-plateau-field"><label for="hrPlateauKm">Stabil mulai km</label><div class="input-unit-wrap"><input type="number" id="hrPlateauKm" value="3" min="0.1" step="0.1" disabled><span class="unit">km</span></div></div></div><div class="follow-options"><label class="follow-option"><input type="checkbox" id="hrFollowPace"><span><strong>HR mengikuti pace</strong></span></label><label class="follow-option"><input type="checkbox" id="hrFollowElevation" disabled><span><strong>HR mengikuti elevasi</strong></span></label></div></fieldset><p class="form-hint hr-pattern-note" id="hrPatternNote" role="status">Contoh awal 120 bpm; sesuaikan dengan pola simulasi yang kamu inginkan.</p>
+      <label class="sensor-toggle" for="cadEnabled"><span><strong>Gunakan cadence</strong></span><input type="checkbox" id="cadEnabled" role="switch" checked></label>
+      <fieldset id="cadFields"><legend class="sr-only">Pengaturan cadence</legend><div class="form-group"><label for="cadAvg">Cadence rata-rata</label><div class="input-unit-wrap"><input type="number" id="cadAvg" value="165" min="100" max="250"><span class="unit">langkah/menit</span></div></div></fieldset>
 
+      <details class="feature-help"><summary>Penjelasan detak jantung &amp; cadence</summary><div class="help-content"><p><strong>Gunakan detak jantung.</strong> Sertakan HR di pratinjau dan TCX.</p><p><strong>Stabilkan tren mulai kilometer tertentu.</strong> Setelah titik ini, tren dasar berhenti naik/turun. Variasi kecil serta pengaruh pace/elevasi yang aktif tetap berjalan.</p><p><strong>HR mengikuti pace.</strong> HR merespons perubahan kecepatan secara bertahap.</p><p><strong>HR mengikuti elevasi.</strong> Tanjakan dapat menaikkan HR meski pace melambat; turunan dapat menurunkannya meski lebih cepat.</p><p><strong>Gunakan cadence.</strong> Sertakan langkah per menit di pratinjau dan TCX.</p><p>HR bertransisi dari angka awal selama pemanasan. Pada rute pendek, pemanasan dibatasi maksimal 30% jarak.</p><p>Mengatur tren setelah transisi awal. Rata-rata seluruh aktivitas tetap ditargetkan sesuai isian, dalam batas HR.</p><p>Pilih titik setelah pemanasan dan sebelum akhir rute.</p><p>Opsional. Matikan keduanya untuk pola HR mandiri. HR tetap mengikuti rentang dan rata-rata yang kamu atur.</p><p>Total langkah kedua kaki.</p></div></details>
       </div>
     </section>
-
+    </div>
   </div><!-- /col-left -->
 
   <!-- KOLOM KANAN -->
@@ -161,15 +175,7 @@
       </div>
     </section>
 
-    <section class="card collapsible-card device-card" id="deviceSettings">
-      <div class="card-header"><h2><button type="button" class="card-toggle" id="deviceToggle" aria-expanded="true" aria-controls="deviceBody"><span>Perangkat</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
-      <div class="card-body" id="deviceBody">
-      <div class="form-group">
-        <label class="follow-option device-toggle"><input type="checkbox" id="deviceEnabled" checked><span><strong>Cantumkan profil perangkat</strong><small>Pilih merek dan model untuk metadata file TCX.</small></span></label>
-        <div class="device-selectors"><div class="form-group"><label for="deviceBrand">Merek</label><select id="deviceBrand"><option value="amazfit" selected>Amazfit</option><option value="garmin">Garmin</option><option value="coros">COROS</option></select></div><div class="form-group"><label for="deviceModel">Model perangkat</label><select id="deviceModel" name="device"><option value="amazfit-active-edge" selected>Active Edge</option></select></div></div><p class="form-hint">Pilihan ini mengatur metadata simulasi, bukan rekaman jam asli. Nama yang tampil setelah impor mengikuti pemetaan Strava; model baru belum diuji impor satu per satu.</p><p class="form-hint">Matikan profil untuk ekspor tanpa perangkat. Label sumber tidak dijamin menjadi “Strava App”.</p>
-      </div>
-      </div>
-    </section>
+
 
 
 

@@ -34,7 +34,8 @@ Jika seluruh halaman menampilkan 404, pastikan deployment terbaru menggunakan co
 - Tiga opsi terpisah, semuanya nonaktif secara default: pace mengikuti elevasi, HR mengikuti pace, dan HR mengikuti elevasi.
 - Unggah rute berukuran sekitar sepertiga halaman di desktop; melebar sesuai layar pada HP.
 - Detail Aktivitas, Pace & Split, Profil & Estimasi Kalori, Detak Jantung & Cadence, serta Perangkat dapat ditutup/dibuka tanpa mengubah isian.
-- Perangkat memiliki panel tersendiri, terpisah dari Detail Aktivitas, di atas Strava Preview.
+- Perangkat memiliki panel tersendiri tepat di bawah Rute Lari, terpisah dari Detail Aktivitas.
+- Penjelasan rute, perangkat, pace/split, kalori, serta HR/cadence tertutup di awal dan dapat dibuka lewat judul penjelasan. Status ketersediaan elevasi dan umpan balik HR tetap terlihat.
 - Peta, split, serta grafik pace, elevasi, HR, dan cadence dengan tooltip mengikuti kursor.
 - Ekspor TCX dengan kalori dan elevasi dari GPX jika tersedia.
 
