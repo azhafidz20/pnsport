@@ -70,3 +70,11 @@ const incomplete={totalDist:300,allPts:[{lat:0,lon:0,cumDist:0,ele:0},{lat:.001,
 const terrain=context.buildTerrainModel(incomplete);assert(terrain.hasElevation);assert(!terrain.complete);assert.equal(context.terrainGradeAtDistance(terrain,200),null);
 const home=fs.readFileSync('dist/index.html','utf8');assert(home.includes('Buat Aktivitas Sekarang'));assert(home.includes('Your Control.'));assert(home.includes('KENAPA PNS?'));assert(!home.includes('kaum rebahan'));assert(!home.includes('Pelayanan sepenuh pace.'));assert(home.includes('tidak berafiliasi dengan Strava'));assert(!home.includes('href="#"'));
 console.log('PASS: 8 independent opt-in combinations, independent HR, slower uphill/faster downhill, higher uphill/lower downhill HR, preserved target duration and distance, missing/partial/disjoint elevation, current product copy.');
+
+// Omitting a device removes its Creator only; activity, sensor, and PNS attribution data remain intact.
+for(const hrEnabled of [true,false])for(const cadEnabled of [true,false]){
+ const opts={...profile,includeDevice:false,hrEnabled,cadEnabled},r=context.runSimulation(elevated,opts),xml=context.generateTCX(r,opts);
+ assert(!xml.includes('<Creator'));assert(!xml.includes('Amazfit Active Edge'));assert(xml.includes('<Author xsi:type="Application_t">'));assert(xml.includes('Data simulasi PNS'));assert(xml.includes('<DistanceMeters>1250.500</DistanceMeters>'));assert.equal(xml.includes('<HeartRateBpm>'),hrEnabled);assert.equal(xml.includes('<ae:RunCadence>'),cadEnabled);
+}
+assert(html.includes('id="deviceEnabled"'));assert(!html.includes(' data-pns-private'));
+console.log('PASS: optional device metadata, preserved synthetic attribution and sensor combinations, public generator markup.');

@@ -687,7 +687,7 @@ function generateTCX(sim, settings) {
   lines.push('</Track>',`<Extensions><ae:LX><ae:AvgSpeed>${(1000/settings.avgPaceSecPerKm).toFixed(6)}</ae:AvgSpeed>`);
   if(cadEnabled)lines.push(`<ae:AvgRunCadence>${Math.round(stats.avgCad/2)}</ae:AvgRunCadence>`);
   lines.push('</ae:LX></Extensions>','</Lap>',`<Notes>${xmlEsc(settings.runName||'Lari Pagi')}${settings.runDesc?' — '+xmlEsc(settings.runDesc):''} | Data simulasi PNS; bukan rekaman perangkat nyata.</Notes>`,
-    `<Creator xsi:type="Device_t"><Name>Amazfit Active Edge</Name><UnitId>0</UnitId><ProductID>0</ProductID>${version}</Creator>`,
+    ...(settings.includeDevice===false?[]:[`<Creator xsi:type="Device_t"><Name>Amazfit Active Edge</Name><UnitId>0</UnitId><ProductID>0</ProductID>${version}</Creator>`]),
     '</Activity></Activities>',
     '<Author xsi:type="Application_t"><Name>PNS — Pegawai Negeri Strava – Simulated Activity Generator</Name><Build><Version><VersionMajor>2</VersionMajor><VersionMinor>0</VersionMinor></Version></Build><LangID>ID</LangID><PartNumber>PNS-00000-02</PartNumber></Author>',
     '</TrainingCenterDatabase>');
@@ -769,11 +769,18 @@ function initSliders() {
    ============================================================ */
 function initDeviceSelector() {
   const radios = document.querySelectorAll('input[name="device"]');
-  radios.forEach(r => {
-    r.addEventListener('change', () => {
-      document.getElementById('devAmazfit').classList.toggle('active', document.getElementById('radioAmazfit').checked);
-    });
-  });
+  const syncDevice=()=>{
+    const enabled=document.getElementById('deviceEnabled').checked;
+    radios.forEach(r=>r.disabled=!enabled);
+    document.getElementById('devAmazfit').classList.toggle('active',enabled);
+    const label=enabled?'Amazfit Active Edge':'Tanpa perangkat';
+    document.getElementById('deviceChip').textContent=label;
+    document.getElementById('previewDeviceName').textContent=label;
+    document.getElementById('previewDeviceIcon').hidden=!enabled;
+    scheduleUpdate();
+  };
+  radios.forEach(r=>r.addEventListener('change',syncDevice));
+  document.getElementById('deviceEnabled').addEventListener('change',syncDevice);syncDevice();
 }
 
 /* ============================================================
@@ -1171,6 +1178,7 @@ function getSettings() {
     hrPlateauKm: Number(document.getElementById('hrPlateauKm').value),
     cadAvg: Number(document.getElementById('cadAvg').value),
     device: document.querySelector('input[name="device"]:checked').value,
+    includeDevice: document.getElementById('deviceEnabled').checked,
     runName: document.getElementById('runName').value.trim() || 'Lari Pagi',
     runDesc: document.getElementById('runDesc').value.trim(),
     startUtcMs,
@@ -1338,7 +1346,7 @@ function initDownload() {
     const safeName = settings.runName.replace(/[^a-zA-Z0-9_\- ]/g, '').trim() || 'PNS — Pegawai Negeri Strava';
     const filename = `${safeName}.tcx`;
     const blob = new Blob([tcxStr], { type: 'application/xml' });
-    window.PNSPortal.requestDownload({filename,name:settings.runName,distance:state.sim.stats.totalDist,pace:state.sim.stats.avgPaceSecPerKm,duration:state.sim.stats.totalDurSec,routeName:document.getElementById('gpxFileName').textContent},()=>downloadBlob(blob,filename));
+    window.PNSPortal.requestDownload({filename,name:settings.runName,distance:state.sim.stats.totalDist,pace:state.sim.stats.avgPaceSecPerKm,duration:state.sim.stats.totalDurSec,routeName:document.getElementById('gpxFileName').textContent,routePoints:state.gpx.allPts.length},()=>downloadBlob(blob,filename));
   });
 
   document.getElementById('btnReshuffle').addEventListener('click', () => {

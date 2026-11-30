@@ -2,11 +2,11 @@
 
 Mengabdi untuk Pace dan Speed.
 
-Website statis dengan halaman beranda dan generator simulasi aktivitas lari berbasis GPX. Profil ekspor menggunakan Amazfit Active Edge.
+Website statis dengan halaman beranda dan generator simulasi aktivitas lari berbasis GPX. Profil ekspor Amazfit Active Edge dapat disertakan atau dimatikan.
 
 ## Jalankan secara lokal
 
-Tidak memerlukan instalasi paket, backend, atau database. Akses generator memakai akun demo lokal. Dari direktori proyek, jalankan:
+Tidak memerlukan instalasi paket, backend, atau database. Generator dan preview dapat dicoba tanpa login; akun demo lokal diperlukan saat unduh. Dari direktori proyek, jalankan:
 
 ```sh
 python3 -m http.server 8080 --directory dist
@@ -55,7 +55,7 @@ HR awal dipertahankan saat kalibrasi rata-rata. Rata-rata seluruh aktivitas dita
 
 ## Akun, pembayaran, dan profil demo
 
-Tombol **Buat Aktivitas Sekarang** dan **Ruang Pelayanan** meminta login. `login.html` menyediakan akun PNS, pendaftaran empat isian (nama, username, email, password), serta pemilih identitas **Gmail demo**. Gmail demo tidak terhubung ke Google/OAuth dan tidak meminta password Gmail.
+Tombol **Buat Aktivitas Sekarang** dan **Ruang Pelayanan** langsung membuka generator publik tanpa login. Login baru diminta ketika menekan **Lanjutkan Unduh TCX**, melalui dialog di halaman yang sama. GPX, parameter, seed, dan snapshot TCX tetap berada di memori halaman; menutup dialog login tidak mengubah pengaturan atau memulai transaksi. `login.html` menyediakan akun PNS, pendaftaran empat isian (nama, username, email, password), serta pemilih identitas **Gmail demo**. Gmail demo tidak terhubung ke Google/OAuth dan tidak meminta password Gmail.
 
 | Username | Password awal | Email contoh |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Tombol **Buat Aktivitas Sekarang** dan **Ruang Pelayanan** meminta login. `login
 
 Gunakan data contoh. Akun disimpan di `localStorage`, password berupa hash PBKDF2 dengan salt, dan sesi aktif di `sessionStorage`. Profil serta riwayat belum tersinkron antargawai. Ini prototipe browser, bukan autentikasi atau kontrol pembayaran yang aman untuk produksi. Menghapus data situs menghapus akun, profil, riwayat, dan pemakaian voucher lokal.
 
-Setiap klik **Lanjutkan Unduh TCX** membuka pesanan baru Rp5.000 untuk snapshot aktivitas saat itu. Pengguna bisa:
+Setelah login, setiap klik **Lanjutkan Unduh TCX** membuka pesanan baru Rp5.000 untuk snapshot aktivitas saat tombol ditekan. Login/pendaftaran dari dialog melanjutkan snapshot tersebut ke pembayaran. Tidak ada unduhan sebelum konfirmasi pembayaran/voucher. Pengguna bisa:
 
 - Melihat salah satu dari empat QR contoh acak, lalu menekan **Simulasikan Pembayaran Berhasil**. QR hanya memuat teks demo, tidak bisa menerima uang.
 - Memasukkan `PNSCOBA5000` atau `PNSSAHABAT`. Masing-masing menggantikan biaya satu unduhan, satu kali per akun demo.
@@ -73,16 +73,25 @@ Konfirmasi berhasil langsung memulai unduhan TCX dan mencatat riwayat. Voucher s
 
 Tombol **Keluar** tersedia di navigasi setiap halaman saat login (di HP, buka menu navigasi), serta di halaman profil. Logout menghapus sesi aktif dan kembali ke beranda; profil dan riwayat lokal tetap tersimpan.
 
-`profil.html` menyediakan ubah nama, ganti password akun PNS demo, logout, serta maksimal 100 ringkasan rute dan 100 unduhan terakhir per akun. Rute dicatat saat GPX berhasil diunggah, unduhan saat pembayaran/voucher demo dikonfirmasi. File GPX/TCX tidak diarsipkan di penyimpanan akun.
+`profil.html` menyediakan ubah nama, ganti password akun PNS demo, logout, serta maksimal 100 ringkasan rute dan 100 unduhan terakhir per akun. Saat sudah login, rute dicatat ketika GPX berhasil diunggah; rute tamu baru ditambahkan ke akun setelah login untuk melanjutkan unduhan. Unduhan dicatat saat pembayaran/voucher demo dikonfirmasi. File GPX/TCX tidak diarsipkan di penyimpanan akun.
+
+## Metadata perangkat dan artikel
+
+Opsi **Cantumkan profil perangkat** aktif secara default dan menyertakan `Creator` Amazfit Active Edge. Jika dimatikan, seluruh elemen `Creator` perangkat dihilangkan dari TCX, sementara `Author` tetap menyebut PNS sebagai pembuat data sintetis. Preview menampilkan **Tanpa perangkat**. Tidak ada penyamaran sebagai rekaman aplikasi Strava; label sumber setelah impor ditentukan Strava dan tidak dijamin menjadi “Strava App”. Namespace Garmin tetap diperlukan oleh standar TCX.
+
+Pusat Informasi memuat tiga artikel publik bertanggal 30 November 2026: Fake GPS Strava, panduan unggah TCX, dan Joki Strava. Artikel disertai daftar isi, tautan terkait, canonical/metadata Article, CTA generator publik, dan rujukan. Contoh harga joki Rp2.000/km diberi konteks laporan historis 4 Juli 2024, bukan harga saat ini. Panduan impor ditujukan untuk rekaman olahraga asli; data sintetis PNS untuk pengujian/simulasi sesuai ketentuan platform tujuan.
 
 ## Struktur
 
 ```text
 dist/
   index.html          # Beranda
-  pelayanan.html      # Generator simulasi, memerlukan sesi demo
+  pelayanan.html      # Generator publik; login via dialog saat unduh
   login.html          # Login PNS/Gmail demo dan pendaftaran
-  profil.html         # Pengaturan akun dan riwayat
+  profil.html         # Pengaturan akun dan riwayat (memerlukan sesi)
+  informasi.html      # Indeks tiga artikel
+  artikel-*.html      # Artikel, daftar isi, referensi, dan tautan terkait
+  articles.css        # Tata letak editorial responsif
   portal.js           # Akun lokal, sesi, checkout demo, dan riwayat
   portal.css          # Halaman akun dan dialog pembayaran
   app.js              # Parser GPX, simulasi, grafik, dan ekspor TCX

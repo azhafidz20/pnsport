@@ -60,7 +60,7 @@ async function changePassword(current,password){
  const auth=await credentials(password);const fresh=read(),active=requireUser(fresh);if(active.id!==u.id)throw Error('Sesi berubah. Silakan coba lagi.');Object.assign(active,auth);write(fresh);
 }
 async function saveRoute(meta){
- await ready;const data=read(),u=requireUser(data);
+ await ready;if(!user())return null;const data=read(),u=requireUser(data);
  const item={filename:String(meta.filename).slice(0,160),distance:Number(meta.distance),points:Number(meta.points)};
  if(!Number.isFinite(item.distance)||item.distance<=0||!Number.isFinite(item.points))throw Error('Ringkasan rute tidak valid.');
  const key=JSON.stringify(item),existing=u.routes.find(r=>r.key===key);
@@ -92,7 +92,7 @@ function updateNav(){
  let link=byId('accountNav');if(!link){link=document.createElement('a');link.id='accountNav';nav.appendChild(link);}
  let exit=byId('logoutNav');if(!exit){exit=document.createElement('button');exit.id='logoutNav';exit.type='button';exit.className='account-logout';exit.textContent='Keluar';exit.setAttribute('aria-label','Keluar dari akun PNS');exit.addEventListener('click',leaveAccount);nav.appendChild(exit);}
  const u=user();exit.hidden=!u;link.href=u?'profil.html':'login.html';link.textContent=u?'Profil Saya':'Masuk';if(location.pathname.endsWith('/profil.html'))link.setAttribute('aria-current','page');
- document.querySelectorAll('a[href="pelayanan.html"],a[href="login.html?next=pelayanan.html"]').forEach(a=>{a.href=u?'pelayanan.html':'login.html?next=pelayanan.html';});
+ document.querySelectorAll('a[href="pelayanan.html"],a[href="login.html?next=pelayanan.html"]').forEach(a=>{a.href='pelayanan.html';});
 }
 async function submitForm(form,handler,errorId){
  const button=form.querySelector('[type=submit]');button.disabled=true;status(errorId,'');
@@ -129,6 +129,23 @@ function initProfile(){
  byId('profileForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.currentTarget,async()=>{await updateName(byId('profileName').value);renderProfile();status('profileStatus','Nama berhasil diperbarui.',true);},'profileStatus');});
  byId('passwordForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.currentTarget,async()=>{if(byId('newPassword').value!==byId('confirmPassword').value)throw Error('Konfirmasi password belum sama.');await changePassword(byId('currentPassword').value,byId('newPassword').value);e.target.reset();status('passwordStatus','Password akun PNS demo berhasil diganti.',true);},'passwordStatus');});
 }
+let pendingDownload=null;
+function cancelDownloadLogin(){pendingDownload=null;}
+async function continueDownloadLogin(){
+ const pending=pendingDownload;pendingDownload=null;byId('downloadLoginDialog').close();updateNav();
+ if(pending)await requestDownload(pending.meta,pending.deliver);
+}
+function initDownloadLogin(){
+ const dialog=byId('downloadLoginDialog');if(!dialog)return;
+ byId('closeDownloadLogin').addEventListener('click',()=>dialog.close());dialog.addEventListener('close',cancelDownloadLogin);
+ const show=mode=>{const register=mode==='daftar';byId('downloadLoginPanel').hidden=register;byId('downloadRegisterPanel').hidden=!register;byId('downloadGmailOptions').hidden=true;status('downloadLoginStatus','');status('downloadRegisterStatus','');};
+ document.querySelectorAll('[data-download-auth-mode]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.downloadAuthMode)));
+ byId('downloadLoginForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.currentTarget,async()=>{await login(byId('downloadLoginIdentity').value,byId('downloadLoginPassword').value);await continueDownloadLogin();},'downloadLoginStatus');});
+ byId('downloadRegisterForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.currentTarget,async()=>{await register({name:byId('downloadRegisterName').value,username:byId('downloadRegisterUsername').value,email:byId('downloadRegisterEmail').value,password:byId('downloadRegisterPassword').value});await continueDownloadLogin();},'downloadRegisterStatus');});
+ byId('downloadGmail').addEventListener('click',()=>{byId('downloadGmailOptions').hidden=!byId('downloadGmailOptions').hidden;});
+ document.querySelectorAll('[data-download-google]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;try{await demoGoogle(b.dataset.downloadGoogle);await continueDownloadLogin();}catch(e){status('downloadLoginStatus',e.message);}finally{b.disabled=false;}}));
+ document.querySelectorAll('[data-download-demo-fill]').forEach(b=>b.addEventListener('click',()=>{const demo=DEMOS.find(d=>d.username===b.dataset.downloadDemoFill);byId('downloadLoginIdentity').value=demo.username;byId('downloadLoginPassword').value=demo.password;byId('downloadLoginIdentity').focus();}));
+}
 let checkout=null,finishDownload=null,settling=false;
 function initPayment(){
  const dialog=byId('paymentDialog');if(!dialog)return;
@@ -152,16 +169,22 @@ function initPayment(){
 }
 async function requestDownload(meta,deliver){
  try{
-  await ready;if(!user()){location.assign('login.html?next=pelayanan.html');return;}
+  await ready;if(!user()){
+   if(pendingDownload)return;
+   pendingDownload={meta,deliver};status('downloadLoginStatus','');status('downloadRegisterStatus','');
+   byId('downloadLoginPanel').hidden=false;byId('downloadRegisterPanel').hidden=true;byId('downloadGmailOptions').hidden=true;
+   byId('downloadLoginDialog').showModal();return;
+  }
+  if(Number.isFinite(meta.routePoints))await saveRoute({filename:meta.routeName,distance:meta.distance,points:meta.routePoints});
   if(checkout)return;
   checkout=createCheckout(meta);finishDownload=deliver;status('paymentStatus','');status('downloadStatus','');byId('voucherForm').reset();
   byId('orderName').textContent=checkout.name;byId('orderDistance').textContent=(checkout.distance/1000).toFixed(2)+' km · '+paceText(checkout.pace);byId('orderTotal').textContent=formatMoney(PRICE);byId('orderReference').textContent='DEMO-'+checkout.id.slice(0,8).toUpperCase();
   byId('demoQr').src='assets/qr-demo-'+(crypto.getRandomValues(new Uint8Array(1))[0]%4+1)+'.svg';
   document.querySelector('[data-pay-method="qr"]').click();byId('paymentDialog').showModal();
- }catch(e){if(checkout)cancelCheckout(checkout.id);checkout=null;finishDownload=null;status('downloadStatus',e.message);}
+ }catch(e){pendingDownload=null;if(checkout)cancelCheckout(checkout.id);checkout=null;finishDownload=null;status('downloadStatus',e.message);}
 }
 window.PNSPortal=Object.freeze({ready,user,login,register,demoGoogle,logout,updateName,changePassword,saveRoute,history,createCheckout,cancelCheckout,settleCheckout,requestDownload,safeNext});
-document.addEventListener('DOMContentLoaded',()=>{updateNav();initLogin();initPayment();ready.then(()=>{updateNav();initProfile();}).catch(e=>{status('loginStatus',e.message);status('registerStatus',e.message);status('profileStatus',e.message);});});
+document.addEventListener('DOMContentLoaded',()=>{updateNav();initLogin();initDownloadLogin();initPayment();ready.then(()=>{updateNav();initProfile();}).catch(e=>{status('loginStatus',e.message);status('registerStatus',e.message);status('profileStatus',e.message);});});
 // Recheck access when returning from the browser's back/forward cache.
 window.addEventListener('pageshow',()=>{updateNav();if(document.documentElement.hasAttribute('data-pns-private')&&!user())location.replace('login.html?next='+safeNext(location.pathname.split('/').pop()));});
 })();
