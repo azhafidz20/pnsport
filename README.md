@@ -76,7 +76,11 @@ Konfirmasi berhasil langsung memulai unduhan TCX dan mencatat riwayat. Voucher s
 
 Tombol **Keluar** tersedia di navigasi setiap halaman saat login (di HP, buka menu navigasi), serta di halaman profil. Logout menghapus sesi aktif dan kembali ke beranda; profil dan riwayat lokal tetap tersimpan.
 
-`profil.html` menyediakan ubah nama, ganti password akun PNS demo, logout, serta maksimal 100 ringkasan rute dan 100 unduhan terakhir per akun. Saat sudah login, rute dicatat ketika GPX berhasil diunggah; rute tamu baru ditambahkan ke akun setelah login untuk melanjutkan unduhan. Unduhan dicatat saat pembayaran/voucher demo dikonfirmasi. File GPX/TCX tidak diarsipkan di penyimpanan akun.
+`profil.html` menyediakan ubah nama, ganti password akun PNS demo, logout, serta maksimal 100 ringkasan rute dan 100 unduhan terakhir per akun. Saat sudah login, rute dicatat ketika GPX berhasil diunggah; rute tamu baru ditambahkan ke akun setelah login untuk melanjutkan unduhan. Unduhan dicatat saat pembayaran/voucher demo dikonfirmasi. File GPX/TCX diarsipkan sementara di IndexedDB browser ini, dipisahkan per akun. TCX dapat diunduh ulang tanpa pembayaran tambahan selama tepat 24 jam dari konfirmasi unduhan pertama. Mengunduh ulang tidak memperpanjang batas waktu. GPX dapat dipakai ulang selama satu bulan kalender sejak unggahan awal; penggunaan ulang tidak memperpanjangnya. Tanggal akhir bulan dibatasi ke hari terakhir bulan berikutnya (misalnya 31 Januari → 28/29 Februari).
+
+Tombol Hapus pada tiap riwayat meminta konfirmasi, lalu menghapus ringkasan serta arsip file milik riwayat itu. Menghapus rute tidak menghapus unduhan TCX, dan sebaliknya. Setelah masa simpan berakhir, akses file ditolak dan isi file dibersihkan ketika situs dibuka/riwayat dilihat atau digunakan. Ringkasan tetap tersimpan sampai dihapus atau keluar dari batas 100 riwayat. Riwayat sebelum fitur arsip ini diberi status file belum tersedia.
+
+Belum ada backend, penjadwal server, atau sinkronisasi lintas browser/perangkat. Waktu dan penyimpanan demo dikendalikan browser. Untuk backend nanti, masa berlaku harus diperiksa server saat akses dan file dihapus oleh lifecycle/pekerjaan terjadwal, sementara metadata riwayat tetap disimpan. Jangan memakai waktu klien atau otorisasi demo untuk produksi.
 
 ## Metadata perangkat dan artikel
 
@@ -105,6 +109,7 @@ dist/
   informasi.html      # Indeks tiga artikel
   artikel-*.html      # Artikel, daftar isi, referensi, dan tautan terkait
   articles.css        # Tata letak editorial responsif
+  archive.js          # Arsip IndexedDB sementara: TCX 24 jam, GPX 1 bulan
   portal.js           # Akun lokal, sesi, checkout demo, dan riwayat
   portal.css          # Halaman akun dan dialog pembayaran
   app.js              # Parser GPX, simulasi, grafik, dan ekspor TCX
@@ -125,6 +130,8 @@ node tests/smoke.cjs
 node tests/portal.cjs
 node tests/hr-pattern.cjs
 node tests/device-profiles.cjs
+npm ci --ignore-scripts
+node tests/archive.cjs
 ```
 
 Pengujian mencakup semua kombinasi sensor, delapan kombinasi opsi hubungan pace/HR/elevasi, durasi dan jarak yang tetap, estimasi kalori, elevasi lengkap/hilang/sebagian, endpoint dan split parsial, variasi HR/cadence, serta metadata TCX. Fixture GPX bersifat sintetis. Ekspor juga telah diperiksa terhadap skema resmi TrainingCenterDatabase v2 dan ActivityExtension v2.

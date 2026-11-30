@@ -1,0 +1,10 @@
+{
+  "name": "pnsport",
+  "private": true,
+  "scripts": {
+    "test": "node tests/smoke.cjs && node tests/hr-pattern.cjs && node tests/device-profiles.cjs && node tests/portal.cjs && node tests/archive.cjs"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.5"
+  }
+}

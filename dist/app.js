@@ -57,6 +57,7 @@ function resolveDeviceProfile(id=DEFAULT_DEVICE_ID){
    STATE GLOBAL
    ============================================================ */
 const state = {
+  routeText: '',      // Original GPX for temporary, per-account reuse.
   gpx: null,          // { segments, totalDist, points } parsed GPX
   sim: null,          // hasil simulasi terakhir
   varianceSeed: Math.random(),
@@ -893,7 +894,7 @@ function initGpxUpload() {
   });
 }
 
-function loadGpxFile(file) {
+function loadGpxFile(file,{saveHistory=true}={}) {
   const errEl = document.getElementById('gpxError');
   errEl.style.display = 'none';
 
@@ -916,8 +917,9 @@ function loadGpxFile(file) {
       return;
     }
     state.gpx = result;
+    state.routeText = text;
     showGpxInfo(file.name, result);
-    window.PNSPortal?.saveRoute({filename:file.name,distance:result.totalDist,points:result.allPts.length}).catch(error=>{const message=document.getElementById('downloadStatus');message.textContent='Rute siap, tetapi riwayat belum tersimpan: '+error.message;message.hidden=false;});
+    if(saveHistory)window.PNSPortal?.saveRoute({filename:file.name,distance:result.totalDist,points:result.allPts.length},text).catch(error=>{const message=document.getElementById('downloadStatus');message.textContent='Rute siap, tetapi riwayat belum tersimpan: '+error.message;message.hidden=false;});
     renderMap(result);
     state.varianceSeed = Math.random();
     scheduleUpdate();
@@ -931,7 +933,7 @@ function showGpxError(msg) {
   errEl.textContent = `⚠ ${msg}`;
   errEl.style.display = 'block';
   document.getElementById('gpxInfo').style.display = 'none';
-  state.gpx = null;state.sim=null;
+  state.gpx = null;state.sim=null;state.routeText='';
   document.getElementById('summaryContent').style.display='none';document.getElementById('summaryEmpty').style.display='block';
   document.querySelector('#summaryEmpty p').textContent='Unggah GPX yang valid untuk melihat pratinjau.';
   document.getElementById('map').style.display='none';document.getElementById('mapFallback').style.display='none';document.getElementById('mapEmpty').style.display='flex';
@@ -1412,7 +1414,7 @@ function initDownload() {
     const safeName = settings.runName.replace(/[^a-zA-Z0-9_\- ]/g, '').trim() || 'PNS — Pegawai Negeri Strava';
     const filename = `${safeName}.tcx`;
     const blob = new Blob([tcxStr], { type: 'application/xml' });
-    window.PNSPortal.requestDownload({filename,name:settings.runName,distance:state.sim.stats.totalDist,pace:state.sim.stats.avgPaceSecPerKm,duration:state.sim.stats.totalDurSec,routeName:document.getElementById('gpxFileName').textContent,routePoints:state.gpx.allPts.length},()=>downloadBlob(blob,filename));
+    window.PNSPortal.requestDownload({filename,name:settings.runName,distance:state.sim.stats.totalDist,pace:state.sim.stats.avgPaceSecPerKm,duration:state.sim.stats.totalDurSec,routeName:document.getElementById('gpxFileName').textContent,routePoints:state.gpx.allPts.length,gpxText:state.routeText,tcxText:tcxStr},()=>downloadBlob(blob,filename));
   });
 
   document.getElementById('btnReshuffle').addEventListener('click', () => {
@@ -1462,6 +1464,10 @@ function init() {
   initListeners();
   initDownload();
   initPreviewControls();
+  const savedRoute=new URLSearchParams(location.search).get('rute');
+  if(savedRoute)window.PNSPortal.historyFile('route',savedRoute).then(file=>{
+    loadGpxFile(new File([file.text],file.filename,{type:'application/gpx+xml'}),{saveHistory:false});
+  }).catch(error=>showGpxError(error.message));
 }
 
 document.addEventListener('DOMContentLoaded', init);
