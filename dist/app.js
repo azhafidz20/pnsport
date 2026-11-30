@@ -346,6 +346,13 @@ function calibrateSignal(values,target,min,max,weights,timeWeights) {
   const offset=(lo+hi)/2;
   return values.map((v,i)=>Math.round(clamp(v+offset*weights[i],min,max)));
 }
+function hrPattern(settings,totalDist) {
+  const configured=Number.isFinite(settings.hrStart);
+  const start=configured?settings.hrStart:settings.hrMin+(settings.hrMax-settings.hrMin)*.07;
+  const warmupM=Math.min((Number.isFinite(settings.hrWarmupKm)?settings.hrWarmupKm:1)*1000,totalDist*.3);
+  const plateauM=settings.hrPlateauEnabled===true?settings.hrPlateauKm*1000:null;
+  return {configured,start,warmupM,plateauM,trendEndM:plateauM??totalDist,splitPct:settings.hrSplitPct??0};
+}
 function generateSensorSignals(points,settings,terrain) {
   const followPace=settings.hrFollowPace===true,followElevation=settings.hrFollowElevation===true&&!!terrain?.hasElevation;
   const hrOn=settings.hrEnabled!==false,cadOn=settings.cadEnabled!==false;
@@ -353,8 +360,10 @@ function generateSensorSignals(points,settings,terrain) {
   const rng=seededRng(settings.seed+17.031),rngCad=seededRng(settings.seed+39.127);
   const duration=points.at(-1).sec||1,baseSpeed=1000/settings.avgPaceSecPerKm;
   const range=Math.max(0,settings.hrMax-settings.hrMin),warmTime=Math.min(85,Math.max(15,duration*.14));
+  const pattern=hrPattern(settings,points.at(-1).dist);
+  const variationRange=pattern.configured?Math.min(range,35):range;
   const hrRaw=[],cadRaw=[],weights=[],timeWeights=[];
-  let hr=settings.hrMin+range*.07,hrSlow=0,hrShort=0,cadSlow=0,cadShort=0,slope=0,hrSlope=0,effort=0;
+  let hr=pattern.start,hrSlow=0,hrShort=0,cadSlow=0,cadShort=0,slope=0,hrSlope=0,effort=0;
   let regime=0,cadRegime=0,nextRegime=0,nextCadRegime=0;
   const noise=random=>(random()+random()+random()-1.5)*1.4;
   for(let i=0;i<points.length;i++){
@@ -374,12 +383,17 @@ function generateSensorSignals(points,settings,terrain) {
     hrShort=hf*hrShort+Math.sqrt(1-hf*hf)*noise(rng);
     cadSlow=cs*cadSlow+Math.sqrt(1-cs*cs)*noise(rngCad);
     cadShort=cf*cadShort+Math.sqrt(1-cf*cf)*noise(rngCad);
-    const drift=range*.07*(p.sec/duration-.4);
-    const target=settings.hrAvg+(followPace?effort*23:0)+(followElevation?hrSlope*160:0)+regime*range*.12+hrSlow*range*.09+drift;
+    const progress=clamp(p.dist/Math.max(pattern.trendEndM,1e-9),0,1);
+    const drift=pattern.configured?settings.hrAvg*pattern.splitPct/200*(2*progress-1):range*.07*(p.sec/duration-.4);
+    const ramp=clamp(p.dist/Math.max(pattern.warmupM,1e-9),0,1);
+    const warmMix=ramp*ramp*(3-2*ramp);
+    const target=settings.hrAvg+(followPace?effort*23:0)+(followElevation?hrSlope*160:0)+regime*variationRange*.12+hrSlow*variationRange*.09+drift;
     hr+=(target-hr)*(1-Math.exp(-dt/(24+warmTime*.15)));
-    hrRaw.push(clamp(hr+hrShort*range*.045,settings.hrMin,settings.hrMax));
+    const movingHr=hr+hrShort*variationRange*.045;
+    hrRaw.push(clamp(pattern.configured?pattern.start*(1-warmMix)+movingHr*warmMix:movingHr,settings.hrMin,settings.hrMax));
     cadRaw.push(settings.cadAvg+(p.speed/baseSpeed-1)*24+slope*38+cadRegime+cadSlow*1.9+cadShort*1.8);
-    weights.push(.2+.8*(1-Math.exp(-p.sec/warmTime)));
+    // Zero calibration weight at the start keeps HR awal exact, even when matching the requested mean.
+    weights.push(pattern.configured?warmMix:.2+.8*(1-Math.exp(-p.sec/warmTime)));
   }
   const hrs=hrOn?calibrateSignal(hrRaw,settings.hrAvg,settings.hrMin,settings.hrMax,weights,timeWeights):null;
   const cads=cadOn?calibrateSignal(cadRaw,settings.cadAvg,Math.max(60,settings.cadAvg*.83),Math.min(300,settings.cadAvg*1.17),points.map(()=>1),timeWeights):null;
@@ -744,7 +758,10 @@ function initSliders() {
 
   paceVar.addEventListener('input', updateVar);
   paceSplit.addEventListener('input', updateSplit);
-  updateVar(); updateSplit();
+  const hrSplit=document.getElementById('hrSplit');
+  const updateHrSplit=()=>{const value=Number(hrSplit.value);document.getElementById('hrSplitLabel').textContent=(value>0?'+':value<0?'−':'')+Math.abs(value)+'%';updateSliderBg(hrSplit);scheduleUpdate();};
+  hrSplit.addEventListener('input',updateHrSplit);
+  updateVar(); updateSplit(); updateHrSplit();
 }
 
 /* ============================================================
@@ -1056,9 +1073,10 @@ function initPreviewControls() {
     document.getElementById('hrFields').disabled=!document.getElementById('hrEnabled').checked;
     document.getElementById('cadFields').disabled=!document.getElementById('cadEnabled').checked;
     syncTerrainOptions();
+    document.getElementById('hrPlateauKm').disabled=!document.getElementById('hrPlateauEnabled').checked;
     scheduleUpdate();
   };
-  ['hrEnabled','cadEnabled'].forEach(id=>document.getElementById(id).addEventListener('change',syncSensors));syncSensors();
+  ['hrEnabled','cadEnabled','hrPlateauEnabled'].forEach(id=>document.getElementById(id).addEventListener('change',syncSensors));syncSensors();
   ['paceFollowElevation','hrFollowPace','hrFollowElevation'].forEach(id=>document.getElementById(id).addEventListener('change',scheduleUpdate));
   let frame=null,pending=null;
   const fromPointer=(id,e)=>{
@@ -1146,6 +1164,11 @@ function getSettings() {
     hrMin: Number(document.getElementById('hrMin').value),
     hrAvg: Number(document.getElementById('hrAvg').value),
     hrMax: Number(document.getElementById('hrMax').value),
+    hrStart: Number(document.getElementById('hrStart').value),
+    hrWarmupKm: Number(document.getElementById('hrWarmupKm').value),
+    hrSplitPct: Number(document.getElementById('hrSplit').value),
+    hrPlateauEnabled: document.getElementById('hrPlateauEnabled').checked,
+    hrPlateauKm: Number(document.getElementById('hrPlateauKm').value),
     cadAvg: Number(document.getElementById('cadAvg').value),
     device: document.querySelector('input[name="device"]:checked').value,
     runName: document.getElementById('runName').value.trim() || 'Lari Pagi',
@@ -1155,7 +1178,7 @@ function getSettings() {
   };
 }
 
-function validateSettings(settings) {
+function validateSettings(settings,gpx=state.gpx) {
   const e=[];
   const finite=Number.isFinite;
   if(!finite(settings.weightKg)||settings.weightKg<25||settings.weightKg>300)e.push('Berat badan harus 25–300 kg.');
@@ -1165,6 +1188,15 @@ function validateSettings(settings) {
   if(settings.hrEnabled!==false){
     if(![settings.hrMin,settings.hrAvg,settings.hrMax].every(n=>finite(n)&&n>=40&&n<=220))e.push('HR harus 40–220 bpm.');
     if(settings.hrMin>settings.hrAvg||settings.hrAvg>settings.hrMax)e.push('HR minimum ≤ rata-rata ≤ maksimum.');
+    if(settings.hrStart!==undefined){
+      if(!finite(settings.hrStart)||settings.hrStart<settings.hrMin||settings.hrStart>settings.hrMax)e.push('HR awal harus berada di antara HR minimum dan maksimum.');
+      if(!finite(settings.hrWarmupKm)||settings.hrWarmupKm<.1||settings.hrWarmupKm>5)e.push('Pemanasan HR harus 0,1–5 km.');
+      if(!finite(settings.hrSplitPct)||settings.hrSplitPct< -30||settings.hrSplitPct>30)e.push('Split HR harus −30% hingga +30%.');
+      if(settings.hrPlateauEnabled===true){
+        if(!finite(settings.hrPlateauKm)||settings.hrPlateauKm<.1)e.push('Isi kilometer mulai stabil, minimal 0,1 km.');
+        else if(gpx&&(settings.hrPlateauKm*1000<=hrPattern(settings,gpx.totalDist).warmupM||settings.hrPlateauKm*1000>=gpx.totalDist))e.push('Kilometer mulai stabil harus setelah pemanasan dan sebelum akhir rute.');
+      }
+    }
   }
   if(settings.cadEnabled!==false&&(!finite(settings.cadAvg)||settings.cadAvg<100||settings.cadAvg>250))e.push('Cadence harus 100–250 langkah/menit.');
   return e;
@@ -1237,6 +1269,11 @@ function updateSummary(sim, settings) {
   const gain=elevation.hasElevation?`${Math.round(elevation.gain)} m${elevation.complete?'':'*'}`:'Tidak tersedia';
   const loss=elevation.hasElevation?`${Math.round(elevation.loss)} m${elevation.complete?'':'*'}`:'Tidak tersedia';
   put('sumGain',gain);put('gainDetail',gain);put('lossDetail',loss);
+  const pattern=hrPattern(settings,stats.totalDist);
+  const patternNote=document.getElementById('hrPatternNote');
+  patternNote.textContent=!stats.hrEnabled?'Detak jantung tidak disertakan.':
+    `Pemanasan sampai km ${(pattern.warmupM/1000).toFixed(2)}. `+(pattern.plateauM!==null?`Tren dasar stabil mulai km ${(pattern.plateauM/1000).toFixed(2)}. `:'Tren dasar berlangsung sampai akhir rute. ')+
+    (Math.abs(stats.avgHr-settings.hrAvg)>1?`HR hasil ${stats.avgHr} bpm; target ${settings.hrAvg} bpm belum tercapai karena batas HR dan angka awal tetap dipertahankan.`:`HR rata-rata hasil ${stats.avgHr} bpm.`);
   put('sumHrAvg',stats.hrEnabled?`${stats.avgHr} bpm`:'');put('hrAvgDetail',stats.hrEnabled?`${stats.avgHr} bpm`:'');put('hrMaxDetail',stats.hrEnabled?`${stats.maxHr} bpm`:'');
   put('sumCad',stats.cadEnabled?`${stats.avgCad} spm`:'');put('cadAvgDetail',stats.cadEnabled?`${stats.avgCad} spm`:'');put('cadMaxDetail',stats.cadEnabled?`${stats.maxCad} spm`:'');
   put('paceAvgDetail',`${fmtPace(stats.avgPaceSecPerKm)} /km`);put('movingDetail',fmtDur(stats.totalDurSec));
@@ -1262,7 +1299,7 @@ function updateSplitTable(splits) {
    INPUT LISTENERS
    ============================================================ */
 function initListeners() {
-  const textInputs = ['runDate', 'runTime', 'paceMin', 'paceSec', 'hrMin', 'hrAvg', 'hrMax', 'cadAvg','weightKg','age','sex'];
+  const textInputs = ['runDate', 'runTime', 'paceMin', 'paceSec', 'hrMin', 'hrAvg', 'hrMax', 'hrStart', 'hrWarmupKm', 'hrPlateauKm', 'cadAvg','weightKg','age','sex'];
   textInputs.forEach(id => {
     document.getElementById(id).addEventListener('change', scheduleUpdate);
     document.getElementById(id).addEventListener('input', scheduleUpdate);

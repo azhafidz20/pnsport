@@ -44,6 +44,15 @@ Saat **pace mengikuti elevasi** diaktifkan, tanjakan cenderung lebih pelan dan t
 
 Opsi yang memerlukan elevasi dinonaktifkan jika GPX tidak memiliki data elevasi yang dapat digunakan. Pada GPX dengan elevasi sebagian, pengaruh medan hanya dihitung dalam rangkaian titik yang memiliki elevasi, tanpa menjembatani data hilang atau pergantian segmen.
 
+## Pola HR: awal, split, dan stabil
+
+- **HR awal** menentukan titik pertama, contoh 120 bpm. Nilainya harus di dalam batas minimum/maksimum. Contoh minimum awal kini 110 bpm agar angka awal 120 bisa dipakai.
+- **Pemanasan HR** mengatur jarak transisi dari angka awal. Contoh 1 km; pada rute pendek dibatasi maksimal 30% total jarak.
+- **Split HR** −30% sampai +30% mengatur arah tren dasar setelah transisi awal. Positif menaikkan tren, negatif menurunkannya, 0% relatif stabil. Nilai awal +10%.
+- **Stabilkan tren mulai kilometer tertentu** menghentikan kenaikan/penurunan tren dasar pada titik pilihan, setelah pemanasan dan sebelum akhir rute. Fluktuasi kecil dan pengaruh pace/elevasi yang diaktifkan tetap bekerja.
+
+HR awal dipertahankan saat kalibrasi rata-rata. Rata-rata seluruh aktivitas ditargetkan sesuai input tanpa melewati batas HR. Bila kombinasi angka awal, rute pendek, dan batas HR membuat target rata-rata tidak mungkin dicapai, pratinjau menampilkan hasil aktual beserta penjelasan. Pola ini adalah simulasi, bukan aturan fisiologis atau prediksi HR pengguna. Cadence, jarak, dan durasi tidak diubah oleh split HR.
+
 ## Akun, pembayaran, dan profil demo
 
 Tombol **Buat Aktivitas Sekarang** dan **Ruang Pelayanan** meminta login. `login.html` menyediakan akun PNS, pendaftaran empat isian (nama, username, email, password), serta pemilih identitas **Gmail demo**. Gmail demo tidak terhubung ke Google/OAuth dan tidak meminta password Gmail.
@@ -92,6 +101,7 @@ node --check dist/app.js
 node --check dist/site.js
 node tests/smoke.cjs
 node tests/portal.cjs
+node tests/hr-pattern.cjs
 ```
 
 Pengujian mencakup semua kombinasi sensor, delapan kombinasi opsi hubungan pace/HR/elevasi, durasi dan jarak yang tetap, estimasi kalori, elevasi lengkap/hilang/sebagian, endpoint dan split parsial, variasi HR/cadence, serta metadata TCX. Fixture GPX bersifat sintetis. Ekspor juga telah diperiksa terhadap skema resmi TrainingCenterDatabase v2 dan ActivityExtension v2.
