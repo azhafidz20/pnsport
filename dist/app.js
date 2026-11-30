@@ -10,7 +10,8 @@
 // Garmin product IDs: official FIT SDK Profile 21.222.0, garmin_product enum.
 // https://github.com/garmin/fit-python-sdk/blob/main/garmin_fit_sdk/profile.py
 // Amazfit model names: https://docs.zepp.com/docs/v2/reference/related-resources/device-list/
-// Zepp deviceSource is NOT a TCX ProductID; unknown Amazfit ProductID stays 0.
+// COROS model names: https://support.coros.com/hc/en-us/articles/360040531051-Advanced-Running-Metrics
+// Unknown Amazfit/COROS TCX ProductIDs stay 0; do not invent manufacturer IDs.
 const DEVICE_PROFILES=Object.freeze([
   {id:'amazfit-active-edge',brand:'amazfit',group:'Active',model:'Active Edge',creatorName:'Amazfit Active Edge',productId:0},
   {id:'amazfit-active',brand:'amazfit',group:'Active',model:'Active',creatorName:'Amazfit Active',productId:0},
@@ -32,6 +33,17 @@ const DEVICE_PROFILES=Object.freeze([
   {id:'garmin-fenix-7',brand:'garmin',group:'Premium',model:'fēnix 7',creatorName:'Garmin fenix 7',productId:3906},
   {id:'garmin-fenix-8',brand:'garmin',group:'Premium',model:'fēnix 8 (AMOLED)',creatorName:'Garmin fenix 8',productId:4536},
   {id:'garmin-enduro-3',brand:'garmin',group:'Premium',model:'Enduro 3',creatorName:'Garmin Enduro 3',productId:4575},
+  {id:'coros-pace-2',brand:'coros',group:'PACE',model:'PACE 2',creatorName:'COROS PACE 2',productId:0},
+  {id:'coros-pace-3',brand:'coros',group:'PACE',model:'PACE 3',creatorName:'COROS PACE 3',productId:0},
+  {id:'coros-pace-4',brand:'coros',group:'PACE',model:'PACE 4',creatorName:'COROS PACE 4',productId:0},
+  {id:'coros-pace-pro',brand:'coros',group:'PACE',model:'PACE Pro',creatorName:'COROS PACE Pro',productId:0},
+  {id:'coros-pace-4-pro',brand:'coros',group:'PACE',model:'PACE 4 Pro',creatorName:'COROS PACE 4 Pro',productId:0},
+  {id:'coros-apex-2',brand:'coros',group:'APEX',model:'APEX 2',creatorName:'COROS APEX 2',productId:0},
+  {id:'coros-apex-2-pro',brand:'coros',group:'APEX',model:'APEX 2 Pro',creatorName:'COROS APEX 2 Pro',productId:0},
+  {id:'coros-apex-4',brand:'coros',group:'APEX',model:'APEX 4',creatorName:'COROS APEX 4',productId:0},
+  {id:'coros-vertix-2',brand:'coros',group:'VERTIX',model:'VERTIX 2',creatorName:'COROS VERTIX 2',productId:0},
+  {id:'coros-vertix-2s',brand:'coros',group:'VERTIX',model:'VERTIX 2S',creatorName:'COROS VERTIX 2S',productId:0},
+  {id:'coros-nomad',brand:'coros',group:'Outdoor',model:'NOMAD',creatorName:'COROS NOMAD',productId:0},
 ].map(profile=>Object.freeze(profile)));
 const DEFAULT_DEVICE_ID='amazfit-active-edge';
 function resolveDeviceProfile(id=DEFAULT_DEVICE_ID){
@@ -803,9 +815,19 @@ function initSliders() {
 /* ============================================================
    UI – DEVICE SELECTOR
    ============================================================ */
+function initCardToggles() {
+  document.querySelectorAll('.card-toggle').forEach(button => {
+    button.addEventListener('click', () => {
+      const open = button.getAttribute('aria-expanded') !== 'true';
+      button.setAttribute('aria-expanded', String(open));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+    });
+  });
+}
+
 function initDeviceSelector() {
   const brand=document.getElementById('deviceBrand'),model=document.getElementById('deviceModel');
-  const remembered={amazfit:DEFAULT_DEVICE_ID,garmin:'garmin-fr165'};
+  const remembered={amazfit:DEFAULT_DEVICE_ID,garmin:'garmin-fr165',coros:'coros-pace-3'};
   const syncDevice=()=>{
     const enabled=document.getElementById('deviceEnabled').checked;
     brand.disabled=!enabled;model.disabled=!enabled;
@@ -1434,6 +1456,7 @@ function init() {
   initTheme();
   initDefaults();
   initSliders();
+  initCardToggles();
   initDeviceSelector();
   initGpxUpload();
   initListeners();

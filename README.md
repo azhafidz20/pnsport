@@ -2,7 +2,7 @@
 
 Mengabdi untuk Pace dan Speed.
 
-Website statis dengan halaman beranda dan generator simulasi aktivitas lari berbasis GPX. Tersedia 20 profil ekspor Garmin/Amazfit, dengan Amazfit Active Edge sebagai pilihan awal dan opsi tanpa perangkat.
+Website statis dengan halaman beranda dan generator simulasi aktivitas lari berbasis GPX. Tersedia 31 profil ekspor Garmin/Amazfit/COROS, dengan Amazfit Active Edge sebagai pilihan awal dan opsi tanpa perangkat.
 
 ## Jalankan secara lokal
 
@@ -32,7 +32,9 @@ Jika seluruh halaman menampilkan 404, pastikan deployment terbaru menggunakan co
 - Estimasi kalori menggunakan berat badan, usia, dan pilihan jenis kelamin; tetap dihitung tanpa HR.
 - HR dan cadence opsional, dengan variasi sintetis bertahap. Saat dimatikan, data tidak disertakan dalam TCX.
 - Tiga opsi terpisah, semuanya nonaktif secara default: pace mengikuti elevasi, HR mengikuti pace, dan HR mengikuti elevasi.
-- Detail Aktivitas di atas Strava Preview yang ringkas dan dapat ditutup.
+- Unggah rute berukuran sekitar sepertiga halaman di desktop; melebar sesuai layar pada HP.
+- Detail Aktivitas, Pace & Split, Profil & Estimasi Kalori, Detak Jantung & Cadence, serta Perangkat dapat ditutup/dibuka tanpa mengubah isian.
+- Perangkat memiliki panel tersendiri, terpisah dari Detail Aktivitas, di atas Strava Preview.
 - Peta, split, serta grafik pace, elevasi, HR, dan cadence dengan tooltip mengikuti kursor.
 - Ekspor TCX dengan kalori dan elevasi dari GPX jika tersedia.
 
@@ -77,11 +79,13 @@ Tombol **Keluar** tersedia di navigasi setiap halaman saat login (di HP, buka me
 
 ## Metadata perangkat dan artikel
 
-Opsi **Cantumkan profil perangkat** aktif secara default. Dropdown **Merek** dan **Model perangkat** memilih salah satu dari 20 profil. Model pilihan mengisi `Creator` di TCX, chip perangkat, dan preview; berpindah merek mengingat pilihan terakhir masing-masing selama halaman terbuka. Pilihan awal tetap Amazfit Active Edge. Jika dimatikan, seluruh elemen `Creator` perangkat dihilangkan dari TCX, sementara `Author` tetap menyebut PNS sebagai pembuat data sintetis. Preview menampilkan **Tanpa perangkat**. Tidak ada penyamaran sebagai rekaman aplikasi Strava; label sumber setelah impor ditentukan Strava dan tidak dijamin menjadi “Strava App”. Namespace Garmin tetap diperlukan oleh standar TCX.
+Opsi **Cantumkan profil perangkat** aktif secara default. Dropdown **Merek** dan **Model perangkat** memilih salah satu dari 31 profil. Model pilihan mengisi `Creator` di TCX, chip perangkat, dan preview; berpindah merek mengingat pilihan terakhir masing-masing selama halaman terbuka. Pilihan awal tetap Amazfit Active Edge. Jika dimatikan, seluruh elemen `Creator` perangkat dihilangkan dari TCX, sementara `Author` tetap menyebut PNS sebagai pembuat data sintetis. Preview menampilkan **Tanpa perangkat**. Tidak ada penyamaran sebagai rekaman aplikasi Strava; label sumber setelah impor ditentukan Strava dan tidak dijamin menjadi “Strava App”. Namespace Garmin tetap diperlukan oleh standar TCX.
 
 Model Garmin: Forerunner 55, 165, 255, 265, 955, 965; fēnix 7, fēnix 8 AMOLED, dan Enduro 3. Profil non-Music/ukuran standar digunakan; ini bukan katalog seluruh varian perangkat.
 
 Model Amazfit: Active Edge, Active, Active 2 (Round), Active 2 (Square), Active Max, Bip Max, Bip 6, Bip 5, Balance 2, T-Rex 3, dan Cheetah Pro.
+
+Model COROS: PACE 2, PACE 3, PACE 4, PACE Pro, PACE 4 Pro, APEX 2, APEX 2 Pro, APEX 4, VERTIX 2, VERTIX 2S, dan NOMAD. Nama model mengacu pada [COROS Help Center](https://support.coros.com/hc/en-us/articles/360040531051-Advanced-Running-Metrics), diperiksa 30 November 2026. TCX ProductID COROS tetap 0 karena ID pemetaan belum diverifikasi.
 
 Garmin `ProductID` memakai enum `garmin_product` dari [Garmin FIT Python SDK, Profile 21.222.0](https://github.com/garmin/fit-python-sdk/blob/main/garmin_fit_sdk/profile.py), diperiksa 30 November 2026. Nama Amazfit mengikuti [daftar perangkat Zepp OS](https://docs.zepp.com/docs/v2/reference/related-resources/device-list/). Angka Zepp `deviceSource` bukan TCX ProductID, sehingga nilai Amazfit tetap 0 (tidak diketahui), sama seperti profil Active Edge sebelumnya. `UnitId` tetap 0, dan `Author`/catatan sintetis PNS dipertahankan.
 

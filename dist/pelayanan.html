@@ -7,13 +7,14 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏃</text></svg>"/>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
   <link rel="stylesheet" href="tool.css?v=3"/>
-<link rel="stylesheet" href="site.css?v=5"/><link rel="stylesheet" href="preview.css?v=8"/><meta name="description" content="Ruang Pelayanan PNS: buat simulasi TCX lari dari rute GPX dengan pilihan profil perangkat atau tanpa metadata perangkat."/><link rel="stylesheet" href="portal.css?v=3"><script src="portal.js?v=3"></script></head>
+<link rel="stylesheet" href="site.css?v=5"/><link rel="stylesheet" href="preview.css?v=9"/><meta name="description" content="Ruang Pelayanan PNS: buat simulasi TCX lari dari rute GPX dengan pilihan profil perangkat atau tanpa metadata perangkat."/><link rel="stylesheet" href="portal.css?v=3"><script src="portal.js?v=3"></script></head>
 <body>
 
 <!-- HEADER -->
 <a class="skip-link" href="#main">Lewati navigasi</a><header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html" aria-label="PNS Pegawai Negeri Strava — Beranda"><span class="brand-symbol" role="img" aria-label="Logo pelari PNS"></span><span><strong>PNS<span class="brand-dot">.</span></strong><small>Pegawai Negeri Strava</small></span></a><nav aria-label="Navigasi utama"><a  href="index.html">Beranda</a><a aria-current="page" href="pelayanan.html">Ruang Pelayanan</a><a href="informasi.html">Pusat Informasi</a></nav><button class="theme-button" id="themeToggle" aria-label="Ganti tema terang atau gelap" title="Ganti tema"><svg id="iconMoon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/></svg><svg id="iconSun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button><button class="menu-button" id="menuToggle" aria-label="Buka menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></header>
 
 <div class="tool-heading"><div><a class="breadcrumb" href="index.html">Beranda / Ruang Pelayanan</a><p class="eyebrow">PELAYANAN SIMULASI AKTIVITAS</p><h1>Rute kamu. Pace kamu.</h1><p>Unggah GPX, atur simulasi larimu, lalu unduh file TCX.</p></div><span class="device-chip" id="deviceChip">Amazfit Active Edge</span></div><main class="main-layout" id="main">
+  <div class="validation-msg error settings-errors" id="hrError" role="alert" style="display:none"></div>
   <!-- KOLOM KIRI -->
   <div class="col-left"><a class="preview-jump" href="#summaryCard">Lihat pratinjau aktivitas</a>
 
@@ -56,11 +57,9 @@
     </section>
 
     <!-- PACE & SPLIT -->
-    <section class="card pace-card">
-      <div class="card-header">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        <h2>Pace &amp; split</h2>
-      </div>
+    <section class="card collapsible-card pace-card">
+      <div class="card-header"><h2><button type="button" class="card-toggle" id="paceToggle" aria-expanded="true" aria-controls="paceBody"><span>Pace &amp; split</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
+      <div class="card-body" id="paceBody">
 
       <div class="form-group">
         <label>Pace rata-rata</label>
@@ -99,22 +98,27 @@
         </div>
       </div>
       <div class="follow-options"><label class="follow-option"><input type="checkbox" id="paceFollowElevation" disabled><span><strong>Pace mengikuti elevasi</strong><small>Tanjakan cenderung lebih pelan, turunan lebih cepat. Pace rata-rata tetap sesuai input.</small></span></label><p class="form-hint" id="terrainAvailability" aria-live="polite">Unggah GPX dengan elevasi untuk mengaktifkan opsi elevasi.</p></div>
+      </div>
     </section>
 
-    <section class="card profile-card">
-      <div class="card-header"><h2>Profil &amp; estimasi kalori</h2></div>
+    <section class="card collapsible-card profile-card">
+      <div class="card-header"><h2><button type="button" class="card-toggle" id="profileToggle" aria-expanded="true" aria-controls="profileBody"><span>Profil &amp; estimasi kalori</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
+      <div class="card-body" id="profileBody">
       <div class="form-row"><div class="form-group"><label for="weightKg">Berat badan acuan</label><div class="input-unit-wrap"><input id="weightKg" type="number" value="70" min="25" max="300" step="0.1"><span class="unit">kg</span></div></div><div class="form-group"><label for="age">Usia</label><div class="input-unit-wrap"><input id="age" type="number" value="30" min="18" max="100" step="1"><span class="unit">tahun</span></div></div></div>
       <div class="form-group"><label for="sex">Jenis kelamin untuk estimasi</label><select id="sex"><option value="">Tidak ditentukan</option><option value="m">Laki-laki</option><option value="f">Perempuan</option></select></div>
       <p class="form-hint">70 kg dan 30 tahun adalah contoh awal. Ubah sesuai profilmu. Kalori tetap dihitung saat HR dimatikan.</p>
       <details class="method-help"><summary>Cara estimasi kalori</summary><p>Tanpa pilihan jenis kelamin atau saat HR dimatikan, estimasi memakai MET berdasarkan pace, berat badan, dan durasi. Jika HR aktif serta jenis kelamin dipilih, usia dan profil digunakan dalam rumus HR Keytel.</p><p>Angka ini estimasi energi total untuk simulasi, bukan pengukuran tubuh atau perhitungan resmi Strava.</p><p><a href="https://pacompendium.com/running/" target="_blank" rel="noopener">Acuan MET</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/15966347/" target="_blank" rel="noopener">Riset estimasi HR</a></p></details>
+      </div>
     </section>
-    <section class="card sensor-card">
-      <div class="card-header"><h2>Detak jantung &amp; cadence</h2><span class="optional-label">Opsional</span></div>
+    <section class="card collapsible-card sensor-card">
+      <div class="card-header"><h2><button type="button" class="card-toggle" id="sensorToggle" aria-expanded="true" aria-controls="sensorBody"><span>Detak jantung &amp; cadence</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
+      <div class="card-body" id="sensorBody">
       <label class="sensor-toggle" for="hrEnabled"><span><strong>Gunakan detak jantung</strong><small>Sertakan HR di pratinjau dan TCX.</small></span><input type="checkbox" id="hrEnabled" role="switch" checked></label>
       <fieldset id="hrFields"><legend class="sr-only">Pengaturan detak jantung</legend><div class="form-row three-col"><div class="form-group"><label for="hrMin">HR minimum</label><div class="input-unit-wrap"><input type="number" id="hrMin" value="110" min="40" max="220"><span class="unit">bpm</span></div></div><div class="form-group"><label for="hrAvg">HR rata-rata</label><div class="input-unit-wrap"><input type="number" id="hrAvg" value="158" min="40" max="220"><span class="unit">bpm</span></div></div><div class="form-group"><label for="hrMax">HR maksimum</label><div class="input-unit-wrap"><input type="number" id="hrMax" value="175" min="40" max="220"><span class="unit">bpm</span></div></div></div><div class="hr-pattern-controls"><div class="form-row two-col"><div class="form-group"><label for="hrStart">HR awal</label><div class="input-unit-wrap"><input type="number" id="hrStart" value="120" min="40" max="220"><span class="unit">bpm</span></div></div><div class="form-group"><label for="hrWarmupKm">Pemanasan HR</label><div class="input-unit-wrap"><input type="number" id="hrWarmupKm" value="1" min="0.1" max="5" step="0.1"><span class="unit">km</span></div></div></div><p class="form-hint">HR bertransisi dari angka awal selama pemanasan. Pada rute pendek, pemanasan dibatasi maksimal 30% jarak.</p><div class="form-group hr-split-control"><div class="slider-label-row"><label for="hrSplit">Split HR</label><output for="hrSplit" id="hrSplitLabel" class="slider-val">+10%</output></div><input type="range" id="hrSplit" min="-30" max="30" step="1" value="10" class="slider"><div class="slider-hint-row"><span>Negatif · tren menurun</span><span>0% · stabil</span><span>Positif · tren naik</span></div><p class="form-hint">Mengatur tren setelah transisi awal. Rata-rata seluruh aktivitas tetap ditargetkan sesuai isian, dalam batas HR.</p></div><label class="follow-option"><input type="checkbox" id="hrPlateauEnabled"><span><strong>Stabilkan tren mulai kilometer tertentu</strong><small>Setelah titik ini, tren dasar berhenti naik/turun. Variasi kecil serta pengaruh pace/elevasi yang aktif tetap berjalan.</small></span></label><div class="form-group hr-plateau-field"><label for="hrPlateauKm">Stabil mulai km</label><div class="input-unit-wrap"><input type="number" id="hrPlateauKm" value="3" min="0.1" step="0.1" disabled><span class="unit">km</span></div><p class="form-hint">Pilih titik setelah pemanasan dan sebelum akhir rute.</p></div></div><div class="follow-options"><label class="follow-option"><input type="checkbox" id="hrFollowPace"><span><strong>HR mengikuti pace</strong><small>HR merespons perubahan kecepatan secara bertahap.</small></span></label><label class="follow-option"><input type="checkbox" id="hrFollowElevation" disabled><span><strong>HR mengikuti elevasi</strong><small>Tanjakan dapat menaikkan HR meski pace melambat; turunan dapat menurunkannya meski lebih cepat.</small></span></label><p class="form-hint">Opsional. Matikan keduanya untuk pola HR mandiri. HR tetap mengikuti rentang dan rata-rata yang kamu atur.</p></div></fieldset><p class="form-hint hr-pattern-note" id="hrPatternNote" role="status">Contoh awal 120 bpm; sesuaikan dengan pola simulasi yang kamu inginkan.</p>
       <label class="sensor-toggle" for="cadEnabled"><span><strong>Gunakan cadence</strong><small>Sertakan langkah per menit di pratinjau dan TCX.</small></span><input type="checkbox" id="cadEnabled" role="switch" checked></label>
       <fieldset id="cadFields"><legend class="sr-only">Pengaturan cadence</legend><div class="form-group"><label for="cadAvg">Cadence rata-rata</label><div class="input-unit-wrap"><input type="number" id="cadAvg" value="165" min="100" max="250"><span class="unit">langkah/menit</span></div><p class="form-hint">Total langkah kedua kaki.</p></div></fieldset>
-      <div class="validation-msg error" id="hrError" role="alert" style="display:none"></div>
+
+      </div>
     </section>
 
   </div><!-- /col-left -->
@@ -122,11 +126,9 @@
   <!-- KOLOM KANAN -->
   <div class="col-right">
     <!-- DETAIL AKTIVITAS -->
-    <section class="card detail-card" id="activityDetails">
-      <div class="card-header">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></svg>
-        <h2>Detail aktivitas</h2>
-      </div>
+    <section class="card collapsible-card detail-card" id="activityDetails">
+      <div class="card-header"><h2><button type="button" class="card-toggle" id="activityToggle" aria-expanded="true" aria-controls="activityBody"><span>Detail aktivitas</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
+      <div class="card-body" id="activityBody">
 
       <div class="form-group">
         <label for="runName">Nama lari</label>
@@ -156,9 +158,16 @@
         </div>
       </div>
 
+      </div>
+    </section>
+
+    <section class="card collapsible-card device-card" id="deviceSettings">
+      <div class="card-header"><h2><button type="button" class="card-toggle" id="deviceToggle" aria-expanded="true" aria-controls="deviceBody"><span>Perangkat</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2></div>
+      <div class="card-body" id="deviceBody">
       <div class="form-group">
         <label class="follow-option device-toggle"><input type="checkbox" id="deviceEnabled" checked><span><strong>Cantumkan profil perangkat</strong><small>Pilih merek dan model untuk metadata file TCX.</small></span></label>
-        <div class="device-selectors"><div class="form-group"><label for="deviceBrand">Merek</label><select id="deviceBrand"><option value="amazfit" selected>Amazfit</option><option value="garmin">Garmin</option></select></div><div class="form-group"><label for="deviceModel">Model perangkat</label><select id="deviceModel" name="device"><option value="amazfit-active-edge" selected>Active Edge</option></select></div></div><p class="form-hint">Pilihan ini mengatur metadata simulasi, bukan rekaman jam asli. Nama yang tampil setelah impor mengikuti pemetaan Strava; model baru belum diuji impor satu per satu.</p><p class="form-hint">Matikan profil untuk ekspor tanpa perangkat. Label sumber tidak dijamin menjadi “Strava App”.</p>
+        <div class="device-selectors"><div class="form-group"><label for="deviceBrand">Merek</label><select id="deviceBrand"><option value="amazfit" selected>Amazfit</option><option value="garmin">Garmin</option><option value="coros">COROS</option></select></div><div class="form-group"><label for="deviceModel">Model perangkat</label><select id="deviceModel" name="device"><option value="amazfit-active-edge" selected>Active Edge</option></select></div></div><p class="form-hint">Pilihan ini mengatur metadata simulasi, bukan rekaman jam asli. Nama yang tampil setelah impor mengikuti pemetaan Strava; model baru belum diuji impor satu per satu.</p><p class="form-hint">Matikan profil untuk ekspor tanpa perangkat. Label sumber tidak dijamin menjadi “Strava App”.</p>
+      </div>
       </div>
     </section>
 
@@ -216,6 +225,6 @@
 <section role="tabpanel" aria-labelledby="qrTab" id="qrPanel"><div class="qr-demo-wrap"><img id="demoQr" src="assets/qr-demo-1.svg" width="184" height="184" alt="QR contoh, bukan kode pembayaran"><strong>QR SIMULASI</strong></div><p class="payment-demo-note">Jangan transfer uang. QR ini berisi teks demo dan tidak dapat menerima pembayaran.</p><button type="button" id="confirmQr" class="portal-button primary">Simulasikan Pembayaran Berhasil</button></section>
 <section role="tabpanel" aria-labelledby="voucherTab" id="voucherPanel" hidden><form id="voucherForm" class="portal-form"><label>Kode voucher<input id="voucherCode" name="voucher" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Masukkan kode voucher"></label><p class="portal-muted">Voucher valid menggantikan biaya satu unduhan ini.</p><button type="submit" id="confirmVoucher" class="portal-button primary">Gunakan Voucher dan Unduh</button></form><details class="voucher-examples"><summary>Lihat voucher contoh</summary><p><code>PNSCOBA5000</code> atau <code>PNSSAHABAT</code></p><p>Masing-masing berlaku satu kali per akun demo di browser ini.</p></details></section><p class="portal-status" id="paymentStatus" role="alert" hidden></p><p class="payment-footnote">Belum ada transaksi uang atau verifikasi pembayaran sungguhan.</p></dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<footer class="site-footer footer-expanded"><div class="footer-inner"><div class="footer-identity"><a class="footer-brand" href="index.html">PNS<span>.</span> <small>Pegawai Negeri Strava</small></a><p>Mengabdi untuk Pace dan Speed.</p><p class="footer-note">PNS merupakan layanan independen dan tidak berafiliasi dengan Strava.</p></div><div class="footer-information"><h2>Informasi</h2><nav aria-label="Informasi PNS"><a href="index.html#tentang">Tentang PNS</a><a href="informasi.html#bantuan">Pusat Bantuan</a><span>Kebijakan Privasi <small>Segera hadir</small></span><span>Syarat dan Ketentuan <small>Segera hadir</small></span><span>Hubungi Kami <small>Segera hadir</small></span></nav></div></div><div class="footer-bottom">© 2026 PNS. All rights reserved.</div></footer><script src="app.js?v=9"></script><script src="site.js"></script>
+<footer class="site-footer footer-expanded"><div class="footer-inner"><div class="footer-identity"><a class="footer-brand" href="index.html">PNS<span>.</span> <small>Pegawai Negeri Strava</small></a><p>Mengabdi untuk Pace dan Speed.</p><p class="footer-note">PNS merupakan layanan independen dan tidak berafiliasi dengan Strava.</p></div><div class="footer-information"><h2>Informasi</h2><nav aria-label="Informasi PNS"><a href="index.html#tentang">Tentang PNS</a><a href="informasi.html#bantuan">Pusat Bantuan</a><span>Kebijakan Privasi <small>Segera hadir</small></span><span>Syarat dan Ketentuan <small>Segera hadir</small></span><span>Hubungi Kami <small>Segera hadir</small></span></nav></div></div><div class="footer-bottom">© 2026 PNS. All rights reserved.</div></footer><script src="app.js?v=10"></script><script src="site.js"></script>
 </body>
 </html>
