@@ -53,6 +53,21 @@ function resolveDeviceProfile(id=DEFAULT_DEVICE_ID){
   return profile;
 }
 
+// Modes share route/HR/export logic; units, cadence semantics and energy models differ.
+const ACTIVITY_PROFILES=Object.freeze({
+  lari:Object.freeze({id:'lari',label:'Lari',sport:'Running',name:'Lari Pagi',pace:445,paceMin:180,paceMax:1259,cad:165,cadMin:100,cadMax:250,cadUnit:'spm',hrMin:110,hrAvg:158,hrMax:175,hrStart:120,warmup:1,hrSplit:10}),
+  jalan:Object.freeze({id:'jalan',label:'Jalan Kaki',sport:'Walking',name:'Jalan Pagi',pace:840,paceMin:420,paceMax:2159,cad:105,cadMin:40,cadMax:200,cadUnit:'spm',hrMin:80,hrAvg:110,hrMax:145,hrStart:90,warmup:.4,hrSplit:6}),
+  sepeda:Object.freeze({id:'sepeda',label:'Sepeda',sport:'Biking',name:'Gowes Pagi',pace:180,paceMin:45,paceMax:1200,cad:75,cadMin:20,cadMax:200,cadUnit:'rpm',hrMin:85,hrAvg:135,hrMax:175,hrStart:95,warmup:1,hrSplit:8}),
+});
+function activityProfile(id='lari'){
+  if(!Object.hasOwn(ACTIVITY_PROFILES,id))throw Error('Pilih Lari, Jalan Kaki, atau Sepeda.');
+  return ACTIVITY_PROFILES[id];
+}
+let activeActivity=ACTIVITY_PROFILES.lari;
+const isCycling=()=>activeActivity.id==='sepeda';
+const fmtSpeed=kmh=>Number.isFinite(kmh)?kmh.toFixed(1):'—';
+const formatMovement=pace=>isCycling()?`${fmtSpeed(3600/pace)} km/jam`:`${fmtPace(pace)} /km`;
+
 /* ============================================================
    STATE GLOBAL
    ============================================================ */
@@ -402,6 +417,7 @@ function hrPattern(settings,totalDist) {
   return {configured,start,warmupM,plateauM,trendEndM:plateauM??totalDist,splitPct:settings.hrSplitPct??0};
 }
 function generateSensorSignals(points,settings,terrain) {
+  const cycling=settings.activityType==='sepeda';
   const followPace=settings.hrFollowPace===true,followElevation=settings.hrFollowElevation===true&&!!terrain?.hasElevation;
   const hrOn=settings.hrEnabled!==false,cadOn=settings.cadEnabled!==false;
   if(!hrOn&&!cadOn)return;
@@ -439,12 +455,12 @@ function generateSensorSignals(points,settings,terrain) {
     hr+=(target-hr)*(1-Math.exp(-dt/(24+warmTime*.15)));
     const movingHr=hr+hrShort*variationRange*.045;
     hrRaw.push(clamp(pattern.configured?pattern.start*(1-warmMix)+movingHr*warmMix:movingHr,settings.hrMin,settings.hrMax));
-    cadRaw.push(settings.cadAvg+(p.speed/baseSpeed-1)*24+slope*38+cadRegime+cadSlow*1.9+cadShort*1.8);
+    cadRaw.push(settings.cadAvg+(p.speed/baseSpeed-1)*(cycling?8:24)+slope*(cycling?15:38)+cadRegime+cadSlow*1.9+cadShort*1.8);
     // Zero calibration weight at the start keeps HR awal exact, even when matching the requested mean.
     weights.push(pattern.configured?warmMix:.2+.8*(1-Math.exp(-p.sec/warmTime)));
   }
   const hrs=hrOn?calibrateSignal(hrRaw,settings.hrAvg,settings.hrMin,settings.hrMax,weights,timeWeights):null;
-  const cads=cadOn?calibrateSignal(cadRaw,settings.cadAvg,Math.max(60,settings.cadAvg*.83),Math.min(300,settings.cadAvg*1.17),points.map(()=>1),timeWeights):null;
+  const cads=cadOn?calibrateSignal(cadRaw,settings.cadAvg,Math.max(cycling?0:20,settings.cadAvg*.83),Math.min(cycling?255:300,settings.cadAvg*1.17),points.map(()=>1),timeWeights):null;
   points.forEach((p,i)=>{p.hr=hrOn?hrs[i]:null;p.cad=cadOn?cads[i]:null;});
 }
 function timeWeightedMean(points,key) {
@@ -495,17 +511,32 @@ function runningMET(paceSecPerKm) {
   return anchors[anchors.length-1][1];
 }
 function estimateActivityCalories(stats,settings) {
+  const type=activityProfile(settings.activityType).id;
   const kg=Number.isFinite(settings.weightKg)?settings.weightKg:70;
   const age=Number.isFinite(settings.age)?settings.age:30;
-  if(settings.hrEnabled!==false && ['m','f'].includes(settings.sex) && Number.isFinite(stats.avgHr)) {
+  if(type==='lari' && settings.hrEnabled!==false && ['m','f'].includes(settings.sex) && Number.isFinite(stats.avgHr)) {
     const kcal=estimateCalories(stats.avgHr,stats.totalDurSec/60,kg,settings.sex,age);
     if(kcal>0)return {kcal,method:'HR + profil (Keytel)'};
   }
-  const kcal=Math.max(1,Math.round(runningMET(stats.avgPaceSecPerKm)*3.5*kg/200*stats.totalDurSec/60));
-  return {kcal,method:'MET · pace, berat & durasi'};
+  const met=type==='lari'?runningMET(stats.avgPaceSecPerKm):movementMET(type,3600/stats.avgPaceSecPerKm);
+  const kcal=Math.max(1,Math.round(met*3.5*kg/200*stats.totalDurSec/60));
+  return {kcal,method:type==='lari'?'MET · pace, berat & durasi':`MET ${type==='jalan'?'jalan kaki':'sepeda'} · kecepatan, berat & durasi`};
+}
+
+// 2024 Adult Compendium: level walking and outdoor bicycling speed bands.
+// https://pacompendium.com/walking/ https://pacompendium.com/bicycling/
+// Linear interpolation is a simulation approximation, not a personal measurement.
+function movementMET(type,kmh){
+  const mph=kmh/1.609344;
+  const anchors=type==='jalan'?[[1.9,2.3],[2.2,2.8],[2.5,3],[3.1,3.8],[3.7,4.8],[4.2,5.5],[4.7,7],[5.25,8.5]]:
+    [[5.5,3.5],[8,4],[9.4,5.8],[11,6.8],[13,8],[15,10],[17.5,12],[20.5,16.8]];
+  if(mph<=anchors[0][0])return anchors[0][1];
+  for(let i=1;i<anchors.length;i++){const [v,met]=anchors[i],[p,previous]=anchors[i-1];if(mph<=v)return previous+(met-previous)*(mph-p)/(v-p);}
+  return anchors.at(-1)[1];
 }
 
 function runSimulation(gpx, settings) {
+  const profile=activityProfile(settings.activityType);
   const {
     avgPaceSecPerKm, variancePct, splitPct,
     hrMin, hrAvg, hrMax, cadAvg,
@@ -660,6 +691,7 @@ function runSimulation(gpx, settings) {
     cadSum += tp.cad;
   }
   const stats = {
+    activityType:profile.id,
     totalDist,
     totalDurSec,
     avgPaceSecPerKm,
@@ -667,7 +699,7 @@ function runSimulation(gpx, settings) {
     minHr: hrEnabled ? hrMin2 : null,
     maxHr: hrEnabled ? hrMax2 : null,
     avgCad: cadEnabled ? Math.round(timeWeightedMean(trackpoints,'cad')) : null,
-    maxCad: cadEnabled ? Math.max(...trackpoints.map(p=>p.cad)) : null,
+    maxCad: cadEnabled ? trackpoints.reduce((maximum,p)=>Math.max(maximum,p.cad),0) : null,
     hrEnabled,cadEnabled,
     elevation: elevationStats(gpx),
   };
@@ -702,6 +734,7 @@ function estimateCalories(avgHr, durationMin, weightKg, sex, age = 30) {
    GENERATOR TCX
    ============================================================ */
 function generateTCX(sim, settings) {
+  const profile=activityProfile(settings.activityType),cycling=profile.id==='sepeda',cadDivisor=cycling?1:2;
   const {trackpoints,stats}=sim;
   const hrEnabled=settings.hrEnabled!==false && stats.hrEnabled!==false;
   const cadEnabled=settings.cadEnabled!==false && stats.cadEnabled!==false;
@@ -713,14 +746,14 @@ function generateTCX(sim, settings) {
   const lines=[`<?xml version="1.0" encoding="UTF-8"?>`,
     '<!-- PNS — Pegawai Negeri Strava. Data simulasi, bukan rekaman perangkat nyata. -->',
     '<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ae="http://www.garmin.com/xmlschemas/ActivityExtension/v2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
-    '<Activities><Activity Sport="Running">',`<Id>${startIso}</Id>`,`<Lap StartTime="${startIso}">`,
+    `<Activities><Activity Sport="${profile.sport}">`,`<Id>${startIso}</Id>`,`<Lap StartTime="${startIso}">`,
     `<TotalTimeSeconds>${stats.totalDurSec.toFixed(3)}</TotalTimeSeconds>`,
     `<DistanceMeters>${stats.totalDist.toFixed(3)}</DistanceMeters>`,
-    `<MaximumSpeed>${Math.max(...trackpoints.map(p=>p.speed)).toFixed(6)}</MaximumSpeed>`,
+    `<MaximumSpeed>${trackpoints.reduce((maximum,p)=>Math.max(maximum,p.speed),0).toFixed(6)}</MaximumSpeed>`,
     `<Calories>${calories.kcal}</Calories>`];
   if(hrEnabled)lines.push(`<AverageHeartRateBpm><Value>${stats.avgHr}</Value></AverageHeartRateBpm>`,`<MaximumHeartRateBpm><Value>${stats.maxHr}</Value></MaximumHeartRateBpm>`);
   lines.push('<Intensity>Active</Intensity>');
-  if(cadEnabled)lines.push(`<Cadence>${Math.round(stats.avgCad/2)}</Cadence>`);
+  if(cadEnabled)lines.push(`<Cadence>${Math.round(stats.avgCad/cadDivisor)}</Cadence>`);
   lines.push('<TriggerMethod>Manual</TriggerMethod>','<Track>');
   for(const tp of trackpoints){
     lines.push('<Trackpoint>',`<Time>${new Date(tp.utcMs).toISOString()}</Time>`,
@@ -728,14 +761,14 @@ function generateTCX(sim, settings) {
     if(Number.isFinite(tp.ele))lines.push(`<AltitudeMeters>${tp.ele.toFixed(3)}</AltitudeMeters>`);
     lines.push(`<DistanceMeters>${tp.dist.toFixed(3)}</DistanceMeters>`);
     if(hrEnabled)lines.push(`<HeartRateBpm><Value>${tp.hr}</Value></HeartRateBpm>`);
-    if(cadEnabled)lines.push(`<Cadence>${Math.round(tp.cad/2)}</Cadence>`);
+    if(cadEnabled)lines.push(`<Cadence>${Math.round(tp.cad/cadDivisor)}</Cadence>`);
     lines.push(`<Extensions><ae:TPX><ae:Speed>${tp.speed.toFixed(6)}</ae:Speed>`);
-    if(cadEnabled)lines.push(`<ae:RunCadence>${Math.round(tp.cad/2)}</ae:RunCadence>`);
+    if(cadEnabled&&!cycling)lines.push(`<ae:RunCadence>${Math.round(tp.cad/2)}</ae:RunCadence>`);
     lines.push('</ae:TPX></Extensions>','</Trackpoint>');
   }
   lines.push('</Track>',`<Extensions><ae:LX><ae:AvgSpeed>${(1000/settings.avgPaceSecPerKm).toFixed(6)}</ae:AvgSpeed>`);
-  if(cadEnabled)lines.push(`<ae:AvgRunCadence>${Math.round(stats.avgCad/2)}</ae:AvgRunCadence>`);
-  lines.push('</ae:LX></Extensions>','</Lap>',`<Notes>${xmlEsc(settings.runName||'Lari Pagi')}${settings.runDesc?' — '+xmlEsc(settings.runDesc):''} | Data simulasi PNS; bukan rekaman perangkat nyata.</Notes>`,
+  if(cadEnabled&&!cycling)lines.push(`<ae:AvgRunCadence>${Math.round(stats.avgCad/2)}</ae:AvgRunCadence>`);
+  lines.push('</ae:LX></Extensions>','</Lap>',`<Notes>${xmlEsc(settings.runName||profile.name)}${settings.runDesc?' — '+xmlEsc(settings.runDesc):''} | ${profile.label} | Data simulasi PNS; bukan rekaman perangkat nyata.</Notes>`,
     ...(!deviceProfile?[]:[`<Creator xsi:type="Device_t"><Name>${xmlEsc(deviceProfile.creatorName)}</Name><UnitId>0</UnitId><ProductID>${deviceProfile.productId}</ProductID>${version}</Creator>`]),
     '</Activity></Activities>',
     '<Author xsi:type="Application_t"><Name>PNS — Pegawai Negeri Strava – Simulated Activity Generator</Name><Build><Version><VersionMajor>2</VersionMajor><VersionMinor>0</VersionMinor></Version></Build><LangID>ID</LangID><PartNumber>PNS-00000-02</PartNumber></Author>',
@@ -864,6 +897,61 @@ function initDefaults() {
   document.getElementById('runDate').value = `${yyyy}-${mm}-${dd}`;
 }
 
+function initServiceMode(){
+  const params=new URLSearchParams(location.search),selected=params.get('olahraga')||(params.has('rute')?'lari':null);
+  const valid=selected&&Object.hasOwn(ACTIVITY_PROFILES,selected);
+  document.getElementById('serviceChooser').hidden=!!valid;
+  document.getElementById('serviceTool').hidden=!valid;
+  if(!valid)return false;
+  activeActivity=activityProfile(selected);const profile=activeActivity,bike=isCycling();
+  document.title=`${profile.label} — Ruang Pelayanan PNS`;
+  const put=(selector,text)=>{document.querySelector(selector).textContent=text;};
+  put('.tool-heading .breadcrumb','Ruang Pelayanan / '+profile.label);
+  put('.tool-heading .eyebrow','SIMULASI '+profile.label.toUpperCase());
+  put('.tool-heading h1',bike?'Rute kamu. Kecepatan kamu.':'Rute kamu. Pace kamu.');
+  put('#toolDescription',`Unggah GPX, atur simulasi ${profile.label.toLowerCase()}, lalu unduh file TCX.`);
+  put('#sectionGpx h2','Rute '+profile.label.toLowerCase());
+  put('#paceToggle span',bike?'Kecepatan & split':'Pace & split');
+  put('#variationLabel',bike?'Variasi kecepatan':'Variasi pace');
+  put('#movementSplitLabel',bike?'Tren kecepatan':'Split pace');
+  put('#paceFollowLabel',bike?'Kecepatan mengikuti elevasi':'Pace mengikuti elevasi');
+  put('#hrFollowMovementLabel',bike?'HR mengikuti kecepatan':'HR mengikuti pace');
+  document.getElementById('paceInputGroup').hidden=bike;document.getElementById('speedInputGroup').hidden=!bike;
+  const defaults={paceMin:Math.floor(profile.pace/60),paceSec:profile.pace%60,runName:profile.name,cadAvg:profile.cad,hrMin:profile.hrMin,hrAvg:profile.hrAvg,hrMax:profile.hrMax,hrStart:profile.hrStart,hrWarmupKm:profile.warmup,hrSplit:profile.hrSplit};
+  for(const [id,value]of Object.entries(defaults))document.getElementById(id).value=value;
+  put('#hrPatternNote',`Contoh awal ${profile.hrStart} bpm; sesuaikan dengan pola simulasi yang kamu inginkan.`);
+  document.getElementById('cadAvg').min=profile.cadMin;document.getElementById('cadAvg').max=profile.cadMax;
+  document.getElementById('paceMin').min=Math.floor(profile.paceMin/60);document.getElementById('paceMin').max=Math.floor(profile.paceMax/60);
+  document.getElementById('paceMin').disabled=bike;document.getElementById('paceSec').disabled=bike;document.getElementById('avgSpeedKmh').disabled=!bike;
+  document.getElementById('cadEnabled').checked=!bike;
+  document.getElementById('runName').placeholder='Nama aktivitas '+profile.label.toLowerCase();
+  put('#previewName',profile.name);put('#previewAthlete',profile.id==='lari'?'Runner':bike?'Pesepeda':'Pejalan kaki');
+  put('#cadenceInputUnit',bike?'rpm':'langkah/menit');
+  put('#cadenceInputLabel',bike?'Cadence kayuhan rata-rata':'Cadence rata-rata');
+  put('#movementSummaryLabel',bike?'Kecepatan rata-rata':'Pace rata-rata');
+  put('#movementChartTitle',bike?'KECEPATAN':'PACE');
+  put('#movementAverageLabel',bike?'Kecepatan rata-rata':'Pace rata-rata');
+  put('#splitMovementHeading',bike?'Km/jam':'Pace');
+  document.getElementById('chartPace').setAttribute('aria-label',bike?'Grafik kecepatan menurut jarak':'Grafik pace menurut jarak');
+  document.getElementById('chartCadence').setAttribute('aria-label',bike?'Grafik cadence kayuhan dalam rpm':'Grafik cadence langkah per menit');
+  if(bike){
+    document.getElementById('paceSplit').value=0;
+    const hints=document.querySelector('#paceBody .slider-hint-row');hints.firstElementChild.textContent='Negatif · makin pelan';hints.lastElementChild.textContent='Positif · makin cepat';
+    put('#movementHelp summary','Penjelasan kecepatan & split');
+    put('#movementHelp .help-content','Durasi mengikuti jarak dan kecepatan rata-rata (km/jam). Variasi mengatur perubahan kecepatan. Tren positif makin cepat, negatif makin pelan. Opsi elevasi memperlambat tanjakan dan mempercepat turunan, dengan durasi total tetap sesuai target.');
+    put('#sensorHelp .help-content','HR dan cadence kayuhan opsional. HR awal, pemanasan, serta split HR bekerja seperti pada mode lari. Cadence sepeda memakai putaran pedal per menit (rpm), bukan jumlah langkah. Contoh sepeda Zepp tidak berisi cadence, sehingga opsi ini awalnya dimatikan.');
+  }
+  if(profile.id!=='lari'){
+    const age=document.getElementById('age'),sex=document.getElementById('sex');age.closest('.form-group').hidden=true;sex.closest('.form-group').hidden=true;
+    age.disabled=true;sex.disabled=true;document.querySelector('#profileBody .form-row').style.gridTemplateColumns='1fr';
+    const help=document.querySelector('#profileBody .help-content');help.replaceChildren();
+    const p=document.createElement('p');p.textContent=`Estimasi kalori ${profile.label.toLowerCase()} memakai MET sesuai kecepatan, berat badan, dan durasi. Tetap dihitung saat HR dimatikan; usia dan jenis kelamin tidak digunakan pada mode ini. Angka ini estimasi simulasi, bukan pengukuran tubuh.`;
+    const a=document.createElement('a');a.href='https://pacompendium.com/'+(bike?'bicycling/':'walking/');a.textContent='Acuan MET '+profile.label.toLowerCase();a.target='_blank';a.rel='noopener';help.append(p,a);
+  }
+  document.getElementById('walkingFormatHelp').hidden=profile.id!=='jalan';
+  return true;
+}
+
 /* ============================================================
    UI – GPX UPLOAD
    ============================================================ */
@@ -919,7 +1007,7 @@ function loadGpxFile(file,{saveHistory=true}={}) {
     state.gpx = result;
     state.routeText = text;
     showGpxInfo(file.name, result);
-    if(saveHistory)window.PNSPortal?.saveRoute({filename:file.name,distance:result.totalDist,points:result.allPts.length},text).catch(error=>{const message=document.getElementById('downloadStatus');message.textContent='Rute siap, tetapi riwayat belum tersimpan: '+error.message;message.hidden=false;});
+    if(saveHistory)window.PNSPortal?.saveRoute({filename:file.name,distance:result.totalDist,points:result.allPts.length,activityType:activeActivity.id},text).catch(error=>{const message=document.getElementById('downloadStatus');message.textContent='Rute siap, tetapi riwayat belum tersimpan: '+error.message;message.hidden=false;});
     renderMap(result);
     state.varianceSeed = Math.random();
     scheduleUpdate();
@@ -1061,7 +1149,7 @@ function sampleTrackpointAtDistance(sim,distance) {
 }
 function drawCharts(sim) {
   const pts=sim.trackpoints;
-  drawActivityChart('chartPace',pts,p=>p.speed>0?1000/p.speed:null,'#f36c21',fmtPace,true);
+  drawActivityChart('chartPace',pts,p=>p.speed>0?(isCycling()?p.speed*3.6:1000/p.speed):null,'#f36c21',isCycling()?fmtSpeed:fmtPace,!isCycling());
   drawActivityChart('chartElevation',pts,p=>p.ele,'#c9a74e',v=>`${Math.round(v)} m`);
   if(sim.stats.hrEnabled)drawActivityChart('chartHr',pts,p=>p.hr,'#ef6268',v=>`${Math.round(v)}`);
   if(sim.stats.cadEnabled)drawActivityChart('chartCadence',pts,p=>p.cad,'#e589ba',v=>`${Math.round(v)}`);
@@ -1120,10 +1208,10 @@ function updateChartOverlays() {
   if(!state.sim||!state.gpx)return;
   const distance=chartDistance;
   const point=sampleTrackpointAtDistance(state.sim,distance),ele=positionAtDistance(state.gpx,distance).ele;
-  const series={chartPace:{name:'Pace',value:1000/point.speed,text:`${fmtPace(1000/point.speed)} /km`},
+  const series={chartPace:{name:isCycling()?'Kecepatan':'Pace',value:isCycling()?point.speed*3.6:1000/point.speed,text:formatMovement(1000/point.speed)},
     chartElevation:{name:'Elevasi',value:ele,text:Number.isFinite(ele)?`${ele.toFixed(1)} m`:'Tidak tersedia'},
     chartHr:{name:'Heart rate',value:point.hr,text:`${Math.round(point.hr)} bpm`},
-    chartCadence:{name:'Cadence',value:point.cad,text:`${Math.round(point.cad)} spm`}};
+    chartCadence:{name:'Cadence',value:point.cad,text:`${Math.round(point.cad)} ${activeActivity.cadUnit}`}};
   for(const id of chartIds){
     const canvas=document.getElementById(id),frame=canvas.parentElement,geometry=canvas._plotGeometry;
     const cursor=frame.querySelector('.chart-crosshair'),tooltip=frame.querySelector('.chart-tooltip');
@@ -1209,7 +1297,7 @@ function initPreviewControls() {
 function getSettings() {
   const paceMin = Number(document.getElementById('paceMin').value) || 7;
   const paceSec = Number(document.getElementById('paceSec').value);
-  const avgPaceSecPerKm = paceMin * 60 + clamp(paceSec, 0, 59);
+  const avgPaceSecPerKm = isCycling()?3600/Number(document.getElementById('avgSpeedKmh').value):paceMin * 60 + clamp(paceSec, 0, 59);
 
   const dateVal = document.getElementById('runDate').value; // YYYY-MM-DD
   const timeVal = document.getElementById('runTime').value || '07:30'; // HH:MM
@@ -1227,6 +1315,7 @@ function getSettings() {
   }
 
   return {
+    activityType:activeActivity.id,
     avgPaceSecPerKm,
     weightKg: Number(document.getElementById('weightKg').value),
     age: Number(document.getElementById('age').value),
@@ -1237,7 +1326,7 @@ function getSettings() {
     paceFollowElevation: !document.getElementById('paceFollowElevation').disabled && document.getElementById('paceFollowElevation').checked,
     cadEnabled: document.getElementById('cadEnabled').checked,
     variancePct: Number(document.getElementById('paceVar').value),
-    splitPct: Number(document.getElementById('paceSplit').value),
+    splitPct: Number(document.getElementById('paceSplit').value)*(isCycling()?-1:1),
     hrMin: Number(document.getElementById('hrMin').value),
     hrAvg: Number(document.getElementById('hrAvg').value),
     hrMax: Number(document.getElementById('hrMax').value),
@@ -1249,7 +1338,7 @@ function getSettings() {
     cadAvg: Number(document.getElementById('cadAvg').value),
     device: document.getElementById('deviceModel').value,
     includeDevice: document.getElementById('deviceEnabled').checked,
-    runName: document.getElementById('runName').value.trim() || 'Lari Pagi',
+    runName: document.getElementById('runName').value.trim() || activeActivity.name,
     runDesc: document.getElementById('runDesc').value.trim(),
     startUtcMs,
     seed: state.varianceSeed,
@@ -1258,10 +1347,11 @@ function getSettings() {
 
 function validateSettings(settings,gpx=state.gpx) {
   const e=[];
+  let profile;try{profile=activityProfile(settings.activityType);}catch(error){return [error.message];}
   const finite=Number.isFinite;
   if(!finite(settings.weightKg)||settings.weightKg<25||settings.weightKg>300)e.push('Berat badan harus 25–300 kg.');
-  if(!finite(settings.age)||settings.age<18||settings.age>100||!Number.isInteger(settings.age))e.push('Usia harus 18–100 tahun.');
-  if(!finite(settings.avgPaceSecPerKm)||settings.avgPaceSecPerKm<180||settings.avgPaceSecPerKm>1259)e.push('Pace harus antara 3:00 dan 20:59 /km.');
+  if(profile.id==='lari'&&(!finite(settings.age)||settings.age<18||settings.age>100||!Number.isInteger(settings.age)))e.push('Usia harus 18–100 tahun.');
+  if(!finite(settings.avgPaceSecPerKm)||settings.avgPaceSecPerKm<profile.paceMin||settings.avgPaceSecPerKm>profile.paceMax)e.push(profile.id==='sepeda'?'Kecepatan harus 3–80 km/jam.':`Pace harus antara ${fmtPace(profile.paceMin)} dan ${fmtPace(profile.paceMax)} /km.`);
   if(!finite(settings.startUtcMs))e.push('Tanggal dan waktu mulai harus valid.');
   if(settings.includeDevice!==false){try{resolveDeviceProfile(settings.device);}catch(error){e.push(error.message);}}
   if(settings.hrEnabled!==false){
@@ -1277,7 +1367,7 @@ function validateSettings(settings,gpx=state.gpx) {
       }
     }
   }
-  if(settings.cadEnabled!==false&&(!finite(settings.cadAvg)||settings.cadAvg<100||settings.cadAvg>250))e.push('Cadence harus 100–250 langkah/menit.');
+  if(settings.cadEnabled!==false&&(!finite(settings.cadAvg)||settings.cadAvg<profile.cadMin||settings.cadAvg>profile.cadMax))e.push(`Cadence harus ${profile.cadMin}–${profile.cadMax} ${profile.id==='sepeda'?'rpm':'langkah/menit'}.`);
   return e;
 }
 
@@ -1339,9 +1429,9 @@ function updateSummary(sim, settings) {
   document.getElementById('summaryEmpty').style.display='none';
   document.querySelectorAll('[data-hr]').forEach(el=>el.hidden=!stats.hrEnabled);
   document.querySelectorAll('[data-cad]').forEach(el=>el.hidden=!stats.cadEnabled);
-  put('previewName',settings.runName);put('previewDate',fmtDateWIB(settings.startUtcMs)+' WIB · Simulasi lari');
+  put('previewName',settings.runName);put('previewDate',fmtDateWIB(settings.startUtcMs)+' WIB · Simulasi '+activeActivity.label.toLowerCase());
   put('sumDist',`${(stats.totalDist/1000).toFixed(2)} km`);
-  put('sumPace',`${fmtPace(stats.avgPaceSecPerKm)} /km`);
+  put('sumPace',formatMovement(stats.avgPaceSecPerKm));
   put('sumDur',fmtDur(stats.totalDurSec));put('sumFinish','Selesai '+fmtTimeWIB(settings.startUtcMs+stats.totalDurSec*1000));
   put('sumCalories',`${stats.calories.kcal} kcal`);put('calorieMethod',`${stats.calories.method} · acuan ${settings.weightKg} kg`);
   const elevation=stats.elevation;
@@ -1354,10 +1444,10 @@ function updateSummary(sim, settings) {
     `Pemanasan sampai km ${(pattern.warmupM/1000).toFixed(2)}. `+(pattern.plateauM!==null?`Tren dasar stabil mulai km ${(pattern.plateauM/1000).toFixed(2)}. `:'Tren dasar berlangsung sampai akhir rute. ')+
     (Math.abs(stats.avgHr-settings.hrAvg)>1?`HR hasil ${stats.avgHr} bpm; target ${settings.hrAvg} bpm belum tercapai karena batas HR dan angka awal tetap dipertahankan.`:`HR rata-rata hasil ${stats.avgHr} bpm.`);
   put('sumHrAvg',stats.hrEnabled?`${stats.avgHr} bpm`:'');put('hrAvgDetail',stats.hrEnabled?`${stats.avgHr} bpm`:'');put('hrMaxDetail',stats.hrEnabled?`${stats.maxHr} bpm`:'');
-  put('sumCad',stats.cadEnabled?`${stats.avgCad} spm`:'');put('cadAvgDetail',stats.cadEnabled?`${stats.avgCad} spm`:'');put('cadMaxDetail',stats.cadEnabled?`${stats.maxCad} spm`:'');
-  put('paceAvgDetail',`${fmtPace(stats.avgPaceSecPerKm)} /km`);put('movingDetail',fmtDur(stats.totalDurSec));
+  put('sumCad',stats.cadEnabled?`${stats.avgCad} ${activeActivity.cadUnit}`:'');put('cadAvgDetail',stats.cadEnabled?`${stats.avgCad} ${activeActivity.cadUnit}`:'');put('cadMaxDetail',stats.cadEnabled?`${stats.maxCad} ${activeActivity.cadUnit}`:'');
+  put('paceAvgDetail',formatMovement(stats.avgPaceSecPerKm));put('movingDetail',fmtDur(stats.totalDurSec));
   const full=splits.filter(s=>!s.isPartial),best=full.length?Math.min(...full.map(s=>s.paceSecPerKm)):null;
-  put('fastestSplit',best?`${fmtPace(best)} /km`:'Belum 1 km');
+  put('fastestSplit',best?formatMovement(best):'Belum 1 km');
   setChartDistance(chartDistance);
 }
 function updateSplitTable(splits) {
@@ -1366,7 +1456,7 @@ function updateSplitTable(splits) {
   splits.forEach((s,i)=>{
     const tr=document.createElement('tr'),delta=s.elevation.delta;
     const label=s.isPartial?`${(s.distM/1000).toFixed(2)}*`:`${s.km}`;
-    tr.innerHTML=`<td>${label}</td><td class="split-pace">${fmtPace(s.paceSecPerKm)}</td><td class="split-bar-cell"><span class="split-bar" style="width:${Math.max(15,speeds[i]/maxSpeed*100).toFixed(1)}%"></span></td><td>${Number.isFinite(delta)?`${delta>0?'+':''}${Math.round(delta)}`:'—'}</td><td data-hr ${state.sim.stats.hrEnabled?'':'hidden'}>${s.avgHr===null?'—':s.avgHr}</td>`;
+    tr.innerHTML=`<td>${label}</td><td class="split-pace">${isCycling()?fmtSpeed(3600/s.paceSecPerKm):fmtPace(s.paceSecPerKm)}</td><td class="split-bar-cell"><span class="split-bar" style="width:${Math.max(15,speeds[i]/maxSpeed*100).toFixed(1)}%"></span></td><td>${Number.isFinite(delta)?`${delta>0?'+':''}${Math.round(delta)}`:'—'}</td><td data-hr ${state.sim.stats.hrEnabled?'':'hidden'}>${s.avgHr===null?'—':s.avgHr}</td>`;
     tbody.appendChild(tr);
   });
   const partial=splits.some(s=>s.isPartial);
@@ -1378,7 +1468,7 @@ function updateSplitTable(splits) {
    INPUT LISTENERS
    ============================================================ */
 function initListeners() {
-  const textInputs = ['runDate', 'runTime', 'paceMin', 'paceSec', 'hrMin', 'hrAvg', 'hrMax', 'hrStart', 'hrWarmupKm', 'hrPlateauKm', 'cadAvg','weightKg','age','sex'];
+  const textInputs = ['runDate', 'runTime', 'paceMin', 'paceSec', 'avgSpeedKmh', 'hrMin', 'hrAvg', 'hrMax', 'hrStart', 'hrWarmupKm', 'hrPlateauKm', 'cadAvg','weightKg','age','sex'];
   textInputs.forEach(id => {
     document.getElementById(id).addEventListener('change', scheduleUpdate);
     document.getElementById(id).addEventListener('input', scheduleUpdate);
@@ -1387,7 +1477,7 @@ function initListeners() {
   // Nama dan deskripsi TIDAK memicu simulasi ulang (seed tetap sama)
   ['runName', 'runDesc'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => {
-      document.getElementById('previewName').textContent=document.getElementById('runName').value.trim()||'Lari Pagi';
+      document.getElementById('previewName').textContent=document.getElementById('runName').value.trim()||activeActivity.name;
     });
   });
 
@@ -1414,7 +1504,7 @@ function initDownload() {
     const safeName = settings.runName.replace(/[^a-zA-Z0-9_\- ]/g, '').trim() || 'PNS — Pegawai Negeri Strava';
     const filename = `${safeName}.tcx`;
     const blob = new Blob([tcxStr], { type: 'application/xml' });
-    window.PNSPortal.requestDownload({filename,name:settings.runName,distance:state.sim.stats.totalDist,pace:state.sim.stats.avgPaceSecPerKm,duration:state.sim.stats.totalDurSec,routeName:document.getElementById('gpxFileName').textContent,routePoints:state.gpx.allPts.length,gpxText:state.routeText,tcxText:tcxStr},()=>downloadBlob(blob,filename));
+    window.PNSPortal.requestDownload({filename,name:settings.runName,activityType:activeActivity.id,distance:state.sim.stats.totalDist,pace:state.sim.stats.avgPaceSecPerKm,duration:state.sim.stats.totalDurSec,routeName:document.getElementById('gpxFileName').textContent,routePoints:state.gpx.allPts.length,gpxText:state.routeText,tcxText:tcxStr},()=>downloadBlob(blob,filename));
   });
 
   document.getElementById('btnReshuffle').addEventListener('click', () => {
@@ -1456,6 +1546,7 @@ window.addEventListener('resize', () => {
    ============================================================ */
 function init() {
   initTheme();
+  if(!initServiceMode())return;
   initDefaults();
   initSliders();
   initCardToggles();

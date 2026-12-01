@@ -5,6 +5,10 @@ const STORE_KEY='pns-demo-portal-v1',SESSION_KEY='pns-demo-session-v1';
 const PRICE=5000,VOUCHERS=['PNSCOBA5000','PNSSAHABAT'];
 const DEMOS=[{id:'demo-pelari',name:'Andi Pelari',username:'pelari',email:'pelari@example.com',password:'PnsDemo123!'}, {id:'demo-sahabat',name:'Sari Sahabat',username:'sahabat',email:'sahabat@example.com',password:'PnsDemo456!'}];
 const orders=new Map();
+const ACTIVITY_NAMES=Object.freeze({lari:'Lari',jalan:'Jalan Kaki',sepeda:'Sepeda'});
+function activityType(value='lari'){if(!Object.hasOwn(ACTIVITY_NAMES,value))throw Error('Jenis aktivitas tidak tersedia.');return value;}
+const activityName=value=>ACTIVITY_NAMES[Object.hasOwn(ACTIVITY_NAMES,value)?value:'lari'];
+const movementText=record=>record.activityType==='sepeda'?`${(3600/record.pace).toFixed(1)} km/jam`:paceText(record.pace);
 const archiving=new Set(),DAY_MS=24*60*60*1000;
 function routeExpiry(time){
  const date=new Date(time),day=date.getUTCDate();date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()+1);
@@ -66,11 +70,12 @@ async function changePassword(current,password){
 }
 async function saveRoute(meta,text){
  await ready;if(!user())return null;const data=read(),u=requireUser(data);
+ const type=activityType(meta.activityType);
  const item={filename:String(meta.filename).slice(0,160),distance:Number(meta.distance),points:Number(meta.points)};
  if(!Number.isFinite(item.distance)||item.distance<=0||!Number.isFinite(item.points))throw Error('Ringkasan rute tidak valid.');
  if(text!==undefined&&(typeof text!=='string'||!text.length||new TextEncoder().encode(text).length>10*1024*1024))throw Error('File GPX kosong atau lebih besar dari 10 MB.');
  const digest=text===undefined?null:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
- const key=JSON.stringify({...item,...(digest?{digest}:{})});
+ const key=JSON.stringify({...item,...(type==='lari'?{}:{activityType:type}),...(digest?{digest}:{})});
  // Re-read after asynchronous work, including the account. Identical active files never extend retention.
  const fresh=read(),active=requireUser(fresh);if(active.id!==u.id)throw Error('Sesi akun berubah. Unggah ulang rute.');
  const existing=active.routes.find(r=>r.key===key&&(text===undefined||Date.parse(r.fileExpiresAt)>Date.now()));
@@ -81,7 +86,7 @@ async function saveRoute(meta,text){
   const latest=read(),owner=requireUser(latest);if(owner.id!==u.id)throw Error('Sesi akun berubah. Unggah ulang rute.');
   const duplicate=owner.routes.find(r=>r.key===key&&Date.parse(r.fileExpiresAt)>Date.now());
   if(duplicate&&duplicate.id!==existing?.id){if(text!==undefined)await window.PNSArchive.remove(u.id,'route',id);return duplicate.id;}
-  const record={...item,key,id,createdAt,fileExpiresAt:until?new Date(until).toISOString():null};
+  const record={...item,activityType:type,key,id,createdAt,fileExpiresAt:until?new Date(until).toISOString():null};
   owner.routes.unshift(record);const evicted=owner.routes.splice(100);write(latest);
   evicted.forEach(r=>window.PNSArchive?.remove(u.id,'route',r.id).catch(()=>{}));return id;
  }catch(error){if(text!==undefined)await window.PNSArchive.remove(u.id,'route',id).catch(()=>{});throw error;}
@@ -94,7 +99,7 @@ async function historyFile(kind,id){
  const file=await window.PNSArchive.get(u.id,kind,id);
  if(session()!==u.id)throw Error('Sesi akun berubah. Silakan coba lagi.');
  if(!file||Date.parse(record.fileExpiresAt)<=Date.now())throw Error('Masa simpan file sudah berakhir atau file tidak lagi tersedia di browser ini. Ringkasan riwayat tetap ada.');
- return {filename:file.filename,text:file.text,expiresAt:file.expiresAt};
+ return {filename:file.filename,text:file.text,expiresAt:file.expiresAt,activityType:record.activityType||'lari'};
 }
 async function deleteHistory(kind,id){
  await ready;const data=read(),u=requireUser(data),field=kind==='route'?'routes':kind==='download'?'downloads':null;
@@ -105,7 +110,7 @@ async function deleteHistory(kind,id){
 }
 function createCheckout(meta){
  const u=requireUser(read());if(!meta||!Number.isFinite(meta.distance)||meta.distance<=0||!Number.isFinite(meta.pace)||!Number.isFinite(meta.duration))throw Error('Buat aktivitas yang valid terlebih dahulu.');
- const order={id:uid(),userId:u.id,createdAt:new Date().toISOString(),filename:String(meta.filename).slice(0,160),name:String(meta.name).slice(0,120),distance:meta.distance,pace:meta.pace,duration:meta.duration,routeName:String(meta.routeName||'Rute GPX').slice(0,160),price:PRICE};
+ const order={id:uid(),userId:u.id,activityType:activityType(meta.activityType),createdAt:new Date().toISOString(),filename:String(meta.filename).slice(0,160),name:String(meta.name).slice(0,120),distance:meta.distance,pace:meta.pace,duration:meta.duration,routeName:String(meta.routeName||'Rute GPX').slice(0,160),price:PRICE};
  orders.set(order.id,order);return {...order};
 }
 function cancelCheckout(id){orders.delete(id);}
@@ -178,7 +183,7 @@ function addHistoryActions(card,record,kind,files){
  use.addEventListener('click',async()=>{
   use.disabled=true;status('historyStatus','');
   try{const file=await historyFile(kind,record.id);if(kind==='download'){deliverFile(file);status('historyStatus','Unduhan ulang dimulai tanpa pembayaran tambahan. Batas waktu file tidak berubah.',true);use.disabled=false;}
-   else location.assign('pelayanan.html?rute='+encodeURIComponent(record.id));
+   else location.assign('pelayanan.html?olahraga='+encodeURIComponent(file.activityType)+'&rute='+encodeURIComponent(record.id));
   }catch(error){status('historyStatus',error.message);await renderHistories();}
  });
  const remove=document.createElement('button');remove.type='button';remove.className='portal-button history-delete';remove.textContent='Hapus';remove.setAttribute('aria-label','Hapus riwayat '+(record.name||record.filename));
@@ -193,10 +198,10 @@ async function renderHistories(){
  const downloads=byId('downloadHistory'),routes=byId('routeHistory');downloads.replaceChildren();routes.replaceChildren();
  if(!data.downloads.length)downloads.appendChild(historyCard('Belum ada unduhan.',['Selesaikan pembayaran demo atau gunakan voucher untuk unduhan pertamamu.']));
  data.downloads.forEach(r=>{
-  const card=historyCard(r.name,[`${(r.distance/1000).toFixed(2)} km · ${paceText(r.pace)} · ${r.filename}`,`${dateText(r.paidAt)} · ${r.method==='voucher'?'Voucher '+r.voucher:'QR demo'} · ${formatMoney(r.amount)}`]);addHistoryActions(card,r,'download',files);downloads.appendChild(card);
+  const card=historyCard(r.name,[`${activityName(r.activityType)} · ${(r.distance/1000).toFixed(2)} km · ${movementText(r)} · ${r.filename}`,`${dateText(r.paidAt)} · ${r.method==='voucher'?'Voucher '+r.voucher:'QR demo'} · ${formatMoney(r.amount)}`]);addHistoryActions(card,r,'download',files);downloads.appendChild(card);
  });
  if(!data.routes.length)routes.appendChild(historyCard('Belum ada rute.',['Rute akan muncul setelah file GPX berhasil diunggah di Ruang Pelayanan.']));
- data.routes.forEach(r=>{const card=historyCard(r.filename,[`${(r.distance/1000).toFixed(2)} km · ${r.points} titik · ${dateText(r.createdAt)}`]);addHistoryActions(card,r,'route',files);routes.appendChild(card);});
+ data.routes.forEach(r=>{const card=historyCard(r.filename,[`${activityName(r.activityType)} · ${(r.distance/1000).toFixed(2)} km · ${r.points} titik · ${dateText(r.createdAt)}`]);addHistoryActions(card,r,'route',files);routes.appendChild(card);});
  clearTimeout(historyRefresh);const remaining=[...data.routes,...data.downloads].map(r=>Date.parse(r.fileExpiresAt)-Date.now()).filter(n=>n>0);
  if(remaining.length)historyRefresh=setTimeout(()=>renderHistories().catch(error=>status('historyStatus',error.message)),Math.min(...remaining,DAY_MS)+25);
 }
@@ -262,10 +267,10 @@ async function requestDownload(meta,deliver){
    byId('downloadLoginPanel').hidden=false;byId('downloadRegisterPanel').hidden=true;byId('downloadGmailOptions').hidden=true;
    byId('downloadLoginDialog').showModal();return;
   }
-  if(Number.isFinite(meta.routePoints))await saveRoute({filename:meta.routeName,distance:meta.distance,points:meta.routePoints},meta.gpxText);
+  if(Number.isFinite(meta.routePoints))await saveRoute({filename:meta.routeName,distance:meta.distance,points:meta.routePoints,activityType:meta.activityType},meta.gpxText);
   if(checkout)return;
   checkout=createCheckout(meta);finishDownload={deliver,text:meta.tcxText};status('paymentStatus','');status('downloadStatus','');byId('voucherForm').reset();
-  byId('orderName').textContent=checkout.name;byId('orderDistance').textContent=(checkout.distance/1000).toFixed(2)+' km · '+paceText(checkout.pace);byId('orderTotal').textContent=formatMoney(PRICE);byId('orderReference').textContent='DEMO-'+checkout.id.slice(0,8).toUpperCase();
+  byId('orderName').textContent=checkout.name;byId('orderDistance').textContent=activityName(checkout.activityType)+' · '+(checkout.distance/1000).toFixed(2)+' km · '+movementText(checkout);byId('orderTotal').textContent=formatMoney(PRICE);byId('orderReference').textContent='DEMO-'+checkout.id.slice(0,8).toUpperCase();
   byId('demoQr').src='assets/qr-demo-'+(crypto.getRandomValues(new Uint8Array(1))[0]%4+1)+'.svg';
   document.querySelector('[data-pay-method="qr"]').click();byId('paymentDialog').showModal();
  }catch(e){pendingDownload=null;if(checkout)cancelCheckout(checkout.id);checkout=null;finishDownload=null;status('downloadStatus',e.message);}

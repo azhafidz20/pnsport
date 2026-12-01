@@ -52,6 +52,11 @@ const tcx='<TrainingCenterDatabase><Notes>Data simulasi PNS; bukan rekaman peran
  // Reloaded code shares the same actual IndexedDB state, not an in-memory file map.
  const context2={...context,window:{indexedDB:context.window.indexedDB,addEventListener(){}}};vm.createContext(context2);for(const name of ['archive','portal'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),context2);await context2.window.PNSPortal.ready;
  assert.equal((await context2.window.PNSPortal.historyFile('route',replacement)).text,gpx);
+ for(const activityType of ['jalan','sepeda']){
+  const routeId=await api.saveRoute({...routeMeta,activityType},gpx);assert.notEqual(routeId,replacement);assert.equal((await api.historyFile('route',routeId)).activityType,activityType);
+  const item=api.createCheckout({...meta,activityType});const result=await api.checkoutWithFile(item.id,'qr-demo','',tcx);assert.equal(result.activityType,activityType);assert.equal((await api.historyFile('download',result.id)).activityType,activityType);
+ }
+ assert.throws(()=>api.createCheckout({...meta,activityType:'__proto__'}),/Jenis aktivitas/);await assert.rejects(api.saveRoute({...routeMeta,activityType:'swim'},gpx),/Jenis aktivitas/);
  const countBefore=(await archive.list(owner)).length;failWrites=true;await assert.rejects(api.saveRoute({...routeMeta,filename:'quota.gpx'},gpx),/belum tersimpan/);failWrites=false;assert.equal((await archive.list(owner)).length,countBefore,'Failed metadata writes must not leave archived GPX files');
  for(let i=0;i<101;i++)await api.saveRoute({...routeMeta,filename:'bounded-'+i+'.gpx'},gpx);
  assert.equal(api.history().routes.length,100);assert.equal((await archive.list(owner)).filter(f=>f.kind==='route').length,100,'Evicted route summaries must release their archived bytes');

@@ -2,7 +2,7 @@
 
 Mengabdi untuk Pace dan Speed.
 
-Website statis dengan halaman beranda dan generator simulasi aktivitas lari berbasis GPX. Tersedia 31 profil ekspor Garmin/Amazfit/COROS, dengan Amazfit Active Edge sebagai pilihan awal dan opsi tanpa perangkat.
+Website statis dengan halaman beranda, pilihan Lari/Jalan Kaki/Sepeda, dan generator simulasi aktivitas berbasis GPX. Tersedia 31 profil ekspor Garmin/Amazfit/COROS, dengan Amazfit Active Edge sebagai pilihan awal dan opsi tanpa perangkat.
 
 ## Jalankan secara lokal
 
@@ -23,6 +23,24 @@ Gunakan `dist` sebagai direktori publik atau publish directory. Tidak ada perint
 Konfigurasi `vercel.json` di root repo mengarahkan deployment ke folder `dist`. Gunakan Root Directory `.` (root repo) dan Framework Preset **Other**. Build Command dan Install Command dikosongkan karena berkas statis sudah tersedia. Output Directory ditetapkan ke `dist` oleh konfigurasi repo. Push ke branch `main` akan memicu deployment baru jika integrasi Git Vercel diaktifkan.
 
 Jika seluruh halaman menampilkan 404, pastikan deployment terbaru menggunakan commit yang memuat `vercel.json`. Beranda berada di `dist/index.html`, bukan di root repo. Jangan menambahkan rewrite semua URL ke satu halaman: aplikasi ini memiliki dua halaman HTML beserta aset statisnya.
+
+## Pilihan aktivitas di Ruang Pelayanan
+
+`pelayanan.html` kini membuka pilihan aktivitas, tanpa login. Tautan langsung: `pelayanan.html?olahraga=lari`, `?olahraga=jalan`, atau `?olahraga=sepeda`. Tombol Ganti aktivitas kembali ke pilihan awal.
+
+| Mode | Input utama | Cadence di preview | Ekspor TCX | Contoh awal |
+|---|---|---|---|---|
+| Lari | Pace 3:00–20:59 /km | Total langkah/menit | Running; cadence dibagi dua | 7:25 /km, HR 158, 165 spm |
+| Jalan Kaki | Pace 7:00–35:59 /km | Total langkah/menit | Walking; cadence dibagi dua | 14:00 /km, HR 110, 105 spm |
+| Sepeda | Kecepatan 3–80 km/jam | Putaran pedal/menit (rpm) | Biking; cadence penuh, tanpa RunCadence | 20 km/jam, HR 135, cadence awalnya mati |
+
+Angka awal hanya preset simulasi yang bisa diubah. Sepeda memakai kecepatan untuk statistik, grafik, tooltip, split, checkout dan riwayat; durasi tetap dihitung dari jarak/kecepatan target. Tren kecepatan positif makin cepat, negatif makin pelan. Opsi pengaruh elevasi dan HR tetap tersedia. Nilai awal lari dan hasil simulasi tanpa parameter jenis aktivitas tetap kompatibel.
+
+Kalori jalan/sepeda memakai interpolasi MET kecepatan dari [2024 Adult Compendium: Walking](https://pacompendium.com/walking/) dan [Bicycling](https://pacompendium.com/bicycling/), berat dan durasi. Ini pendekatan simulasi pada permukaan datar, bukan prediksi fisiologis. Usia dan jenis kelamin hanya digunakan di mode lari bila rumus HR dipakai.
+
+**Kompatibilitas jalan kaki:** contoh Zepp yang diberikan menyimpan jalan kaki sebagai Running dan cadence sekitar separuh total langkah. Generator memakai `Sport="Walking"` sesuai [pemetaan pengimpor TCX Strava](https://developers.strava.com/docs/uploads/#tcx---training-center-database-xml). Nilai Walking merupakan perluasan yang didukung Strava, di luar enum dasar skema Garmin TCX v2 (Running, Biking, Other). Pembaca TCX yang menegakkan skema Garmin secara ketat dapat menolaknya. Tidak ada klaim sudah diuji unggah langsung ke Strava. Struktur lainnya tetap mengikuti TCX v2, dan label sintetis PNS dipertahankan. Contoh sepeda Zepp memakai Biking tanpa cadence, sehingga cadence sepeda opsional dan awalnya mati.
+
+Riwayat menyimpan jenis aktivitas dan membuka mode yang sama saat GPX dipakai ulang. Riwayat lama tanpa jenis aktivitas dibaca sebagai Lari. TCX tetap 24 jam dan GPX satu bulan kalender. File contoh pengguna hanya diperiksa lokal; tidak disertakan dalam repo publik.
 
 ## Fitur
 
@@ -103,7 +121,8 @@ Pusat Informasi memuat tiga artikel publik bertanggal 30 November 2026: Fake GPS
 ```text
 dist/
   index.html          # Beranda
-  pelayanan.html      # Generator publik; login via dialog saat unduh
+  pelayanan.html      # Pilihan aktivitas dan tiga mode generator publik
+  services.css        # Menu Lari/Jalan Kaki/Sepeda
   login.html          # Login PNS/Gmail demo dan pendaftaran
   profil.html         # Pengaturan akun dan riwayat (memerlukan sesi)
   informasi.html      # Indeks tiga artikel
@@ -130,11 +149,12 @@ node tests/smoke.cjs
 node tests/portal.cjs
 node tests/hr-pattern.cjs
 node tests/device-profiles.cjs
+node tests/activities.cjs
 npm ci --ignore-scripts
 node tests/archive.cjs
 ```
 
-Pengujian mencakup semua kombinasi sensor, delapan kombinasi opsi hubungan pace/HR/elevasi, durasi dan jarak yang tetap, estimasi kalori, elevasi lengkap/hilang/sebagian, endpoint dan split parsial, variasi HR/cadence, serta metadata TCX. Fixture GPX bersifat sintetis. Ekspor juga telah diperiksa terhadap skema resmi TrainingCenterDatabase v2 dan ActivityExtension v2.
+Pengujian mencakup semua kombinasi sensor, delapan kombinasi opsi hubungan pace/HR/elevasi, durasi dan jarak yang tetap, estimasi kalori, elevasi lengkap/hilang/sebagian, endpoint dan split parsial, variasi HR/cadence, serta metadata TCX. Fixture GPX bersifat sintetis. Ekspor lari/sepeda diperiksa terhadap skema resmi TrainingCenterDatabase v2. Walking memakai perluasan tipe yang didukung Strava seperti dijelaskan di atas; selain enum itu, strukturnya diperiksa terhadap skema yang sama. Ekstensi mengikuti ActivityExtension v2.
 
 ## Catatan
 
