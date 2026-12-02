@@ -161,7 +161,7 @@ Pengujian mencakup semua kombinasi sensor, delapan kombinasi opsi hubungan pace/
 
 ## Catatan
 
-File GPX diproses di browser tanpa diunggah ke backend. Ringkasan rute dan unduhan disimpan lokal untuk riwayat akun demo. Leaflet dan OpenStreetMap digunakan untuk peta online. Hasil TCX berupa simulasi, bukan rekaman perangkat nyata. Tampilan dan perhitungan setelah diimpor ke layanan lain dapat berbeda; impor langsung ke Strava atau Zepp belum diuji. Namespace `garmin.com/xmlschemas` adalah bagian standar TCX, bukan pilihan perangkat Garmin.
+Preview dihitung di browser. Saat ekspor demo, GPX dan pengaturan dikirim sementara ke API untuk membuat TCX, tanpa diarsipkan ke cloud. Ringkasan rute dan unduhan disimpan lokal untuk riwayat akun demo. Leaflet dan OpenStreetMap digunakan untuk peta online. Hasil TCX berupa simulasi, bukan rekaman perangkat nyata. Tampilan dan perhitungan setelah diimpor ke layanan lain dapat berbeda; impor langsung ke Strava atau Zepp belum diuji. Namespace `garmin.com/xmlschemas` adalah bagian standar TCX, bukan pilihan perangkat Garmin.
 
 ## Referensi estimasi
 
