@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync('dist/app.js','utf8');
-const context={document:{getElementById(){return{addEventListener(){}}},addEventListener(){}},window:{addEventListener(){}},console,Math,Date,Float64Array,setTimeout,clearTimeout};vm.createContext(context);vm.runInContext(source,context);
+const context={document:{getElementById(){return{addEventListener(){}}},addEventListener(){}},window:{addEventListener(){}},console,Math,Date,Float64Array,setTimeout,clearTimeout};vm.createContext(context);require('./load-engine.cjs')(context);
 const settings={device:'amazfit',runName:'Uji & Lari',runDesc:'Simulasi <PNS>',startUtcMs:Date.UTC(2026,10,25,0,30),avgPaceSecPerKm:420,variancePct:8,splitPct:-10,hrMin:142,hrAvg:158,hrMax:175,cadAvg:165,seed:.5};
 const gpx={totalDist:1000,allPts:[{lat:-6.2,lon:106.8,cumDist:0},{lat:-6.19,lon:106.8,cumDist:1000}]};
 const sim=context.runSimulation(gpx,settings);assert.equal(sim.stats.totalDurSec,420);assert.equal(sim.trackpoints[0].utcMs,settings.startUtcMs);

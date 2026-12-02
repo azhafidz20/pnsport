@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {PGlite} from '@electric-sql/pglite';
+const db=new PGlite();
+const first=randomUUID(),second=randomUUID();
+await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create schema storage;create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}'::jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);alter table storage.objects enable row level security;grant usage on schema public,auth,storage to anon,authenticated,service_role;grant select,insert,update,delete on storage.objects to anon,authenticated;`);
+await db.exec(await readFile(new URL('../migrations/001_initial.sql',import.meta.url),'utf8'));
+await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3),($4,$5,$6)',[first,'one@example.test',{name:'One',username:'userone'},second,'two@example.test',{name:'Two',username:'usertwo'}]);
+const query=(sql,args=[])=>db.query(sql,args);
+const route=async(owner=first)=>{const id=randomUUID();await query('select public.reserve_route($1,$2,$3,$4,$5)',[id,owner,'lari','test.gpx',100]);await query('select public.complete_route($1,$2,$3,$4,$5)',[id,owner,'hash',1000,4]);return id;};
+const order=async(r,owner=first,key=randomUUID())=>{const id=randomUUID();const result=await query('select * from public.begin_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[id,owner,key,r,{activityType:'lari'},'fingerprint','Test','Test.tcx',400,400]);await query("update public.orders set file_state='ready',status='pending' where id=$1",[result.rows[0].id]);return result.rows[0];};
+test('atomic payment, ownership and voucher rules in actual PostgreSQL',async()=>{
+ const r=await route(),o=await order(r);assert.equal((await query('select amount from public.orders where id=$1',[o.id])).rows[0].amount,5000);
+ const paid=new Date().toISOString();await query('select public.apply_payment($1,$2,$3,$4,$5)',[o.public_id,'transaction-1',5000,'settlement',paid]);
+ const snapshot=(await query('select paid_at,file_expires_at from public.orders where id=$1',[o.id])).rows[0];await query('select public.apply_payment($1,$2,$3,$4,$5)',[o.public_id,'transaction-1',5000,'pending',null]);await query('select public.apply_payment($1,$2,$3,$4,$5)',[o.public_id,'transaction-1',5000,'settlement',new Date(Date.now()+1000).toISOString()]);
+ const again=(await query('select status,paid_at,file_expires_at from public.orders where id=$1',[o.id])).rows[0];assert.equal(again.status,'paid');assert.deepEqual(again.paid_at,snapshot.paid_at);assert.deepEqual(again.file_expires_at,snapshot.file_expires_at);assert.equal(new Date(again.file_expires_at)-new Date(again.paid_at),86400000);
+ await assert.rejects(query('select public.apply_payment($1,$2,$3,$4,$5)',[o.public_id,'transaction-1',1,'settlement',paid]),/payment_amount_mismatch/);
+ const id=randomUUID();await query('insert into public.vouchers(id,code_hash,code_hint,max_uses,expires_at) values($1,$2,$3,1,now()+interval \'1 day\')',[id,'voucherhash','123456']);
+ const a=await order(r),b=await order(r);const results=await Promise.allSettled([query('select public.redeem_voucher($1,$2,$3)',[a.id,first,'voucherhash']),query('select public.redeem_voucher($1,$2,$3)',[b.id,first,'voucherhash'])]);assert.equal(results.filter(x=>x.status==='fulfilled').length,1);assert.equal((await query('select uses from public.vouchers where id=$1',[id])).rows[0].uses,1);
+ await assert.rejects(query('select public.redeem_voucher($1,$2,$3)',[a.id,second,'voucherhash']),/order_missing/);
+ await query("set role authenticated");await query("select set_config('request.jwt.claim.sub',$1,false)",[second]);assert.equal((await query('select * from public.routes')).rows.length,0);await assert.rejects(query("update public.orders set status='paid'"),/permission denied/);await assert.rejects(query('select public.redeem_voucher($1,$2,$3)',[b.id,second,'voucherhash']),/permission denied/);await assert.rejects(query('insert into public.admin_users(user_id) values($1)',[second]),/permission denied/);await query('reset role');
+});
+test('idempotency conflicts, fixed route expiry and no public buckets',async()=>{
+ const r=await route(second);const before=(await query('select file_expires_at from public.routes where id=$1',[r])).rows[0];await query('select public.complete_route($1,$2,$3,$4,$5)',[r,second,'changed',2000,9]);assert.deepEqual((await query('select file_expires_at from public.routes where id=$1',[r])).rows[0],before);
+ const key=randomUUID(),o=await order(r,second,key);const same=await order(r,second,key);assert.equal(same.id,o.id);await assert.rejects(query('select public.begin_order($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[randomUUID(),second,key,r,{},'different','X','X.tcx',400,400]),/idempotency_conflict/);
+ assert((await query('select * from storage.buckets')).rows.every(b=>b.public===false));
+ await query('insert into storage.objects(bucket_id,name) values($1,$2)',['pns-gpx','private.gpx']);await query('set role authenticated');assert.equal((await query('select * from storage.objects')).rows.length,0);await assert.rejects(query("insert into storage.objects(bucket_id,name) values('pns-gpx','bad.gpx')"),/row-level security/);await query('reset role');
+});
+test.after(async()=>{await db.close();});

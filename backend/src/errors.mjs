@@ -1,0 +1,8 @@
+export class HttpError extends Error{constructor(status,message,code='request_failed'){super(message);this.status=status;this.code=code;}}
+export function required(value,message='Data tidak valid.'){if(!value)throw new HttpError(400,message);return value;}
+export function uuid(value){if(typeof value!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value))throw new HttpError(400,'ID tidak valid.');return value;}
+export function dbError(error){
+ const known={route_missing:[404,'Rute tidak tersedia.'],route_expired:[410,'Masa simpan rute berakhir.'],order_missing:[404,'Pesanan tidak ditemukan.'],order_busy:[409,'Pesanan sedang diproses. Coba lagi sebentar.'],idempotency_conflict:[409,'Permintaan yang sama membawa pengaturan berbeda.'],route_rate_limit:[429,'Terlalu banyak unggahan. Coba lagi nanti.'],route_storage_limit:[429,'Maksimal 100 arsip GPX aktif. Hapus rute yang tidak dipakai.'],order_rate_limit:[429,'Terlalu banyak pesanan. Coba lagi nanti.'],pending_order_limit:[429,'Selesaikan pesanan yang masih menunggu di profil.'],voucher_invalid:[400,'Voucher tidak valid, habis, atau kedaluwarsa.'],voucher_used:[400,'Batas pemakaian voucher untuk akun ini sudah tercapai.'],order_not_payable:[409,'Pesanan tidak dapat dibayar. Buat aktivitas baru.'],payment_amount_mismatch:[409,'Nominal pembayaran tidak cocok. Hubungi bantuan.'],payment_id_mismatch:[409,'Identitas pembayaran tidak cocok.']};
+ for(const[key,[status,message]]of Object.entries(known))if(String(error?.message).includes(key))return new HttpError(status,message,key);
+ return new HttpError(503,'Layanan data belum tersedia. Coba lagi sebentar.','database_unavailable');
+}

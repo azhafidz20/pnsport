@@ -2,9 +2,23 @@
   "name": "pnsport",
   "private": true,
   "scripts": {
-    "test": "node tests/smoke.cjs && node tests/hr-pattern.cjs && node tests/device-profiles.cjs && node tests/portal.cjs && node tests/archive.cjs && node tests/activities.cjs"
+    "test": "node tests/smoke.cjs && node tests/hr-pattern.cjs && node tests/device-profiles.cjs && node tests/portal.cjs && node tests/archive.cjs && node tests/activities.cjs && npm run test:backend",
+    "dev": "node --env-file-if-exists=backend/.env backend/dev.mjs",
+    "dev:fixtures": "node backend/dev.mjs --fixtures",
+    "build": "node backend/scripts/check-build.mjs",
+    "test:backend": "node --test backend/tests/*.test.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "fake-indexeddb": "6.2.5"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "@xmldom/xmldom": "^0.9.12"
+  },
+  "type": "module",
+  "engines": {
+    "node": "24.x"
   }
 }

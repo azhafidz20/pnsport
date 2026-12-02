@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const c={document:{getElementById(){return{addEventListener(){}}},addEventListener(){}},window:{addEventListener(){}},console,Math,Date,Float64Array,setTimeout,clearTimeout};vm.createContext(c);vm.runInContext(fs.readFileSync('dist/app.js','utf8'),c);
+const c={document:{getElementById(){return{addEventListener(){}}},addEventListener(){}},window:{addEventListener(){}},console,Math,Date,Float64Array,setTimeout,clearTimeout};vm.createContext(c);require('./load-engine.cjs')(c);
 const route={totalDist:10000,allPts:[{lat:0,lon:0,ele:0,cumDist:0,segmentIndex:0},{lat:.1,lon:0,ele:0,cumDist:10000,segmentIndex:0}]};
 const options={avgPaceSecPerKm:420,variancePct:0,splitPct:0,hrMin:110,hrAvg:158,hrMax:185,hrStart:120,hrWarmupKm:1,hrSplitPct:20,hrPlateauEnabled:false,hrPlateauKm:3,cadAvg:165,seed:.5,weightKg:70,age:30,sex:'',hrEnabled:true,cadEnabled:true,startUtcMs:0,runName:'Uji HR',runDesc:'Sintetis'};
 const mean=(r,a,b)=>{const p=r.trackpoints.filter(p=>p.dist>=a&&p.dist<b);return p.reduce((s,p)=>s+p.hr,0)/p.length;};

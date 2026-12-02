@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const c={document:{getElementById(){return{addEventListener(){}}},addEventListener(){}},window:{addEventListener(){}},console,Math,Date,Float64Array,setTimeout,clearTimeout};vm.createContext(c);vm.runInContext(fs.readFileSync('dist/app.js','utf8'),c);
+const c={document:{getElementById(){return{addEventListener(){}}},addEventListener(){}},window:{addEventListener(){}},console,Math,Date,Float64Array,setTimeout,clearTimeout};vm.createContext(c);require('./load-engine.cjs')(c);
 const profiles=vm.runInContext('ACTIVITY_PROFILES',c);
 const base={weightKg:70,age:30,sex:'',startUtcMs:Date.UTC(2026,11,1,0,30),variancePct:8,splitPct:-10,hrEnabled:true,cadEnabled:true,hrPlateauEnabled:false,device:'amazfit-active-edge',includeDevice:true,seed:.375,runDesc:'Simulasi & pengujian'};
 const route={totalDist:1600.3,allPts:[{lat:-6,lon:106,ele:10,cumDist:0,segmentIndex:0},{lat:-5.995,lon:106,ele:38,cumDist:800,segmentIndex:0},{lat:-5.99,lon:106,ele:8,cumDist:1600.3,segmentIndex:0}]};

@@ -4,7 +4,7 @@ const local=new Map(),session=new Map();let clock=Date.parse('2026-11-30T03:00:0
 class ClockDate extends Date{constructor(...args){super(...(args.length?args:[clock]));}static now(){return clock;}}
 const storage=(map,fail=false)=>({getItem:k=>map.get(k)||null,setItem(k,v){if(fail&&failWrites)throw Error('quota');map.set(k,String(v));},removeItem:k=>map.delete(k)});
 const context={window:{indexedDB:new IDBFactory(),addEventListener(){}},IDBKeyRange,document:{documentElement:{hasAttribute(){return false;}},addEventListener(){}},location:{search:'',pathname:'/login.html',replace(){throw Error('Unexpected redirect');}},localStorage:storage(local,true),sessionStorage:storage(session),crypto:webcrypto,Date:ClockDate,TextEncoder,Uint8Array,URLSearchParams,structuredClone,Intl,console};
-vm.createContext(context);for(const name of ['archive','portal'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),context);
+vm.createContext(context);for(const name of ['archive','portal-demo'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),context);
 const api=context.window.PNSPortal,archive=context.window.PNSArchive;
 const meta={filename:'Synthetic.tcx',name:'Synthetic archive test',distance:5000,pace:420,duration:2100,routeName:'route.gpx'};
 const gpx='<gpx><trk><name>Rute café &amp; uji</name><trkseg><trkpt lat="-6" lon="106"/></trkseg></trk></gpx>';
@@ -50,7 +50,7 @@ const tcx='<TrainingCenterDatabase><Notes>Data simulasi PNS; bukan rekaman peran
  // Re-uploading an expired GPX starts a new retention period and preserves its old summary.
  const replacement=await api.saveRoute(routeMeta,gpx);assert.notEqual(replacement,id);assert(api.history().routes.some(r=>r.id===id));assert(await api.historyFile('route',replacement));
  // Reloaded code shares the same actual IndexedDB state, not an in-memory file map.
- const context2={...context,window:{indexedDB:context.window.indexedDB,addEventListener(){}}};vm.createContext(context2);for(const name of ['archive','portal'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),context2);await context2.window.PNSPortal.ready;
+ const context2={...context,window:{indexedDB:context.window.indexedDB,addEventListener(){}}};vm.createContext(context2);for(const name of ['archive','portal-demo'])vm.runInContext(fs.readFileSync('dist/'+name+'.js','utf8'),context2);await context2.window.PNSPortal.ready;
  assert.equal((await context2.window.PNSPortal.historyFile('route',replacement)).text,gpx);
  for(const activityType of ['jalan','sepeda']){
   const routeId=await api.saveRoute({...routeMeta,activityType},gpx);assert.notEqual(routeId,replacement);assert.equal((await api.historyFile('route',routeId)).activityType,activityType);

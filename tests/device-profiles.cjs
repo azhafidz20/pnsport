@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const c={document:{getElementById(){return{addEventListener(){}}},addEventListener(){}},window:{addEventListener(){}},console,Math,Date,Float64Array,setTimeout,clearTimeout};vm.createContext(c);vm.runInContext(fs.readFileSync('dist/app.js','utf8'),c);
+const c={document:{getElementById(){return{addEventListener(){}}},addEventListener(){}},window:{addEventListener(){}},console,Math,Date,Float64Array,setTimeout,clearTimeout};vm.createContext(c);require('./load-engine.cjs')(c);
 const catalog=vm.runInContext('DEVICE_PROFILES',c);
 assert.equal(catalog.length,31);assert.equal(new Set(catalog.map(p=>p.id)).size,31);assert.equal(catalog.filter(p=>p.brand==='amazfit').length,11);assert.equal(catalog.filter(p=>p.brand==='garmin').length,9);assert.equal(catalog.filter(p=>p.brand==='coros').length,11);
 const garminIds={'garmin-fr55':3869,'garmin-fr165':4432,'garmin-fr255':3992,'garmin-fr265':4257,'garmin-fr955':4024,'garmin-fr965':4315,'garmin-fenix-7':3906,'garmin-fenix-8':4536,'garmin-enduro-3':4575};

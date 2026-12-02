@@ -2,27 +2,25 @@
 
 Mengabdi untuk Pace dan Speed.
 
-Website statis dengan halaman beranda, pilihan Lari/Jalan Kaki/Sepeda, dan generator simulasi aktivitas berbasis GPX. Tersedia 31 profil ekspor Garmin/Amazfit/COROS, dengan Amazfit Active Edge sebagai pilihan awal dan opsi tanpa perangkat.
+Website dengan frontend statis dan backend Node.js terpisah, mencakup halaman beranda, pilihan Lari/Jalan Kaki/Sepeda, dan generator simulasi aktivitas berbasis GPX. Tersedia 31 profil ekspor Garmin/Amazfit/COROS, dengan Amazfit Active Edge sebagai pilihan awal dan opsi tanpa perangkat.
 
-## Jalankan secara lokal
+## Menjalankan dan mengaktifkan backend
 
-Tidak memerlukan instalasi paket, backend, atau database. Generator dan preview dapat dicoba tanpa login; akun demo lokal diperlukan saat unduh. Dari direktori proyek, jalankan:
+Kode backend kini ada di folder terpisah `backend/` dalam repo ini. Panduan lengkap Supabase, login Google, Midtrans QRIS, environment, admin, voucher dan retensi file: **[backend/README.md](backend/README.md)**.
+
+Akun layanan belum disiapkan. Default tetap mode demo tanpa transaksi uang. Sandbox/production memakai autentikasi dan penyimpanan server; tidak memakai otorisasi demo untuk pembayaran nyata.
 
 ```sh
-python3 -m http.server 8080 --directory dist
+npm ci
+cp backend/.env.example backend/.env
+npm run dev
 ```
 
-Buka http://localhost:8080. Gunakan HTTP localhost atau HTTPS agar Web Crypto dan penyimpanan akun demo tersedia; jangan membuka file HTML melalui `file://`. Peta online memerlukan internet; gambar rute offline digunakan jika Leaflet tidak tersedia.
-
-## Deploy ke hosting statis
-
-Gunakan `dist` sebagai direktori publik atau publish directory. Tidak ada perintah build. Unggah seluruh isi `dist`, termasuk subdirektori `assets`, ke hosting.
+Buka http://127.0.0.1:4173. Node.js 24 diperlukan. Preview dapat dicoba tanpa login. TCX dibuat oleh API; server statis saja tidak cukup untuk mengunduh. Peta online membutuhkan internet dan memiliki fallback rute.
 
 ### Vercel
 
-Konfigurasi `vercel.json` di root repo mengarahkan deployment ke folder `dist`. Gunakan Root Directory `.` (root repo) dan Framework Preset **Other**. Build Command dan Install Command dikosongkan karena berkas statis sudah tersedia. Output Directory ditetapkan ke `dist` oleh konfigurasi repo. Push ke branch `main` akan memicu deployment baru jika integrasi Git Vercel diaktifkan.
-
-Jika seluruh halaman menampilkan 404, pastikan deployment terbaru menggunakan commit yang memuat `vercel.json`. Beranda berada di `dist/index.html`, bukan di root repo. Jangan menambahkan rewrite semua URL ke satu halaman: aplikasi ini memiliki dua halaman HTML beserta aset statisnya.
+Gunakan root repo, Framework Other, Node.js 24. `vercel.json` menetapkan instalasi dependensi produksi, build check, output statis `dist`, fungsi `api/index.js`, rewrite khusus `/api/*`, serta cron harian. Tidak ada rewrite semua halaman ke index. Push main memicu deployment bila integrasi Git aktif. Pasang environment sesuai panduan backend sebelum mengaktifkan akun/pembayaran live.
 
 ## Pilihan aktivitas di Ruang Pelayanan
 
@@ -76,7 +74,7 @@ HR awal dipertahankan saat kalibrasi rata-rata. Rata-rata seluruh aktivitas dita
 
 ## Akun, pembayaran, dan profil demo
 
-Tombol **Buat Aktivitas Sekarang** dan **Ruang Pelayanan** langsung membuka generator publik tanpa login. Login baru diminta ketika menekan **Lanjutkan Unduh TCX**, melalui dialog di halaman yang sama. GPX, parameter, seed, dan snapshot TCX tetap berada di memori halaman; menutup dialog login tidak mengubah pengaturan atau memulai transaksi. `login.html` menyediakan akun PNS, pendaftaran empat isian (nama, username, email, password), serta pemilih identitas **Gmail demo**. Gmail demo tidak terhubung ke Google/OAuth dan tidak meminta password Gmail.
+Tombol **Buat Aktivitas Sekarang** dan **Ruang Pelayanan** langsung membuka generator publik tanpa login. Login baru diminta ketika menekan **Lanjutkan Unduh TCX**, melalui dialog di halaman yang sama. GPX, parameter dan seed tetap berada di memori halaman; TCX dibuat melalui API demo; menutup dialog login tidak mengubah pengaturan atau memulai transaksi. `login.html` menyediakan akun PNS, pendaftaran empat isian (nama, username, email, password), serta pemilih identitas **Gmail demo**. Gmail demo tidak terhubung ke Google/OAuth dan tidak meminta password Gmail.
 
 | Username | Password awal | Email contoh |
 | --- | --- | --- |
@@ -90,7 +88,7 @@ Setelah login, setiap klik **Lanjutkan Unduh TCX** membuka pesanan baru Rp5.000 
 - Melihat salah satu dari empat QR contoh acak, lalu menekan **Simulasikan Pembayaran Berhasil**. QR hanya memuat teks demo, tidak bisa menerima uang.
 - Memasukkan `PNSCOBA5000` atau `PNSSAHABAT`. Masing-masing menggantikan biaya satu unduhan, satu kali per akun demo.
 
-Konfirmasi berhasil langsung memulai unduhan TCX dan mencatat riwayat. Voucher salah/sudah dipakai serta pembatalan tidak memulai unduhan. Satu pesanan hanya bisa dikonfirmasi sekali. Tidak ada transaksi, verifikasi pembayaran sungguhan, atau layanan penerbitan voucher server.
+Konfirmasi berhasil langsung memulai unduhan TCX dan mencatat riwayat. Voucher salah/sudah dipakai serta pembatalan tidak memulai unduhan. Satu pesanan hanya bisa dikonfirmasi sekali. Dalam mode demo tidak ada transaksi atau verifikasi pembayaran sungguhan. Penerbitan voucher server tersedia saat backend sandbox/production diaktifkan.
 
 Tombol **Keluar** tersedia di navigasi setiap halaman saat login (di HP, buka menu navigasi), serta di halaman profil. Logout menghapus sesi aktif dan kembali ke beranda; profil dan riwayat lokal tetap tersimpan.
 
@@ -98,7 +96,7 @@ Tombol **Keluar** tersedia di navigasi setiap halaman saat login (di HP, buka me
 
 Tombol Hapus pada tiap riwayat meminta konfirmasi, lalu menghapus ringkasan serta arsip file milik riwayat itu. Menghapus rute tidak menghapus unduhan TCX, dan sebaliknya. Setelah masa simpan berakhir, akses file ditolak dan isi file dibersihkan ketika situs dibuka/riwayat dilihat atau digunakan. Ringkasan tetap tersimpan sampai dihapus atau keluar dari batas 100 riwayat. Riwayat sebelum fitur arsip ini diberi status file belum tersedia.
 
-Belum ada backend, penjadwal server, atau sinkronisasi lintas browser/perangkat. Waktu dan penyimpanan demo dikendalikan browser. Untuk backend nanti, masa berlaku harus diperiksa server saat akses dan file dihapus oleh lifecycle/pekerjaan terjadwal, sementara metadata riwayat tetap disimpan. Jangan memakai waktu klien atau otorisasi demo untuk produksi.
+Uraian akun/arsip lokal di atas berlaku khusus **mode demo**. Dalam mode sandbox/production, Supabase menyimpan akun dan file privat, backend memverifikasi pembayaran/voucher, serta jadwal server membersihkan file. Lihat panduan backend untuk aktivasi dan batas operasional.
 
 ## Metadata perangkat dan artikel
 
@@ -129,14 +127,19 @@ dist/
   artikel-*.html      # Artikel, daftar isi, referensi, dan tautan terkait
   articles.css        # Tata letak editorial responsif
   archive.js          # Arsip IndexedDB sementara: TCX 24 jam, GPX 1 bulan
-  portal.js           # Akun lokal, sesi, checkout demo, dan riwayat
+  portal.js           # Pemilih mode akun/pembayaran dari konfigurasi server
+  portal-demo.js      # Akun/arsip lokal untuk demonstrasi
+  portal-live.js      # Login nyata, checkout dan arsip API
+  activity-core.js    # Parser dan simulasi bersama frontend/backend
   portal.css          # Halaman akun dan dialog pembayaran
-  app.js              # Parser GPX, simulasi, grafik, dan ekspor TCX
+  app.js              # Formulir, preview dan grafik; ekspor melalui backend
   site.js             # Tema beranda dan navigasi
   site.css            # Identitas visual dan beranda
   tool.css            # Formulir generator
   preview.css         # Preview dan tooltip
   assets/             # Identitas visual PNS
+backend/              # Auth, pembayaran, storage, SQL, cron, tes dan panduan
+api/index.js          # Adapter Vercel
 tests/                # Pengujian logika dan rute sintetis
 ```
 
